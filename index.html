@@ -22,7 +22,7 @@ button{font:inherit;color:inherit}
 
 /* ---------- INTRO ---------- */
 #intro{position:fixed;inset:0;z-index:30;display:grid;place-items:center;text-align:center;padding:24px;
-  background:radial-gradient(90% 80% at 50% 45%, rgba(85,65,93,.5) 0%, rgba(36,26,41,.9) 70%, rgba(36,26,41,.97) 100%);
+  background:radial-gradient(90% 80% at 50% 45%, rgba(85,65,93,.12) 0%, rgba(36,26,41,.55) 70%, rgba(36,26,41,.9) 100%);
   transition:opacity 1.3s ease, visibility 1.3s;}
 #intro.out{opacity:0;visibility:hidden;pointer-events:none}
 #intro .glow{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(80px);opacity:.35;pointer-events:none;
@@ -130,8 +130,27 @@ body.inxr #arui{display:block}
 #arhelp .panel{max-width:420px;padding:26px;border-radius:22px;text-align:center;background:linear-gradient(160deg,rgba(85,65,93,.98),rgba(45,33,52,.99));border:1px solid var(--line)}
 #arhelp h3{margin:0 0 10px;font-weight:400;font-size:22px} #arhelp p{font-size:14.5px;line-height:1.55;color:rgba(248,243,234,.85);font-weight:300;margin:0 0 18px}
 
+/* sélecteur de design */
+#designs{position:absolute;left:50%;top:calc(14px + var(--safe-t));transform:translateX(-50%);padding:4px;display:flex;gap:2px;border-radius:14px}
+#designs button{border:0;background:transparent;cursor:pointer;padding:8px 16px;border-radius:10px;font-size:13px;white-space:nowrap;text-align:left;line-height:1.15;transition:background .25s,color .25s}
+#designs button small{display:block;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--lilas);margin-top:2px}
+#designs button.on{background:var(--jaune);color:var(--violet-night);font-weight:600}
+#designs button.on small{color:var(--violet-deep)}
+.why{display:none;margin:0 0 12px;padding:10px 12px;border-left:3px solid var(--jaune);border-radius:0 10px 10px 0;background:rgba(249,213,139,.1);font-size:13px;line-height:1.5;color:rgba(248,243,234,.92)}
+.why b{display:block;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--jaune);margin-bottom:3px}
+.why.show{display:block}
+#veil{position:fixed;inset:0;z-index:20;pointer-events:none;background:var(--violet-night);opacity:0;transition:opacity .45s ease;display:grid;place-items:center;color:var(--lilas);letter-spacing:.3em;text-transform:uppercase;font-size:12px}
+#veil.show{opacity:1;pointer-events:auto}
+#sheet .why2{margin-top:6px;padding:14px 16px;border:1px solid rgba(249,213,139,.35);border-radius:16px;background:rgba(249,213,139,.07)}
+#sheet .why2 h3{margin-top:0;color:var(--jaune)}
+
 /* ---------- RESPONSIVE ---------- */
+@media (min-width:861px) and (max-width:1060px){
+  #designs{top:calc(66px + var(--safe-t))} #hint{top:calc(124px + var(--safe-t))}
+}
 @media (max-width:860px){
+  #designs{left:auto;right:10px;transform:none;top:calc(10px + var(--safe-t))}
+  #designs button{padding:7px 11px;font-size:12.5px}
   #dock{flex-wrap:wrap;justify-content:center;width:calc(100vw - 20px);gap:8px;padding:8px}
   .sliderBox{order:5;width:100%;justify-content:center;padding:2px 0}
   input[type=range]{width:min(56vw,260px)}
@@ -144,11 +163,13 @@ body.inxr #arui{display:block}
   .brand{top:calc(14px + var(--safe-t))}
 }
 @media (max-width:420px){
+  #designs button small{display:none} #designs button{padding:9px 11px}
   .btn{padding:10px 11px;font-size:13px}
   .seg button{padding:9px 11px;font-size:13px}
   .brand small{display:none}
 }
 @media (max-height:520px) and (orientation:landscape){
+  #designs{left:18px;right:auto;top:64px;transform:none}
   #dock{left:auto;right:10px;transform:none;flex-direction:column;align-items:stretch;bottom:10px;width:auto;flex-wrap:nowrap}
   #tools{left:auto;right:10px;top:8px;justify-content:flex-end}
   .card{top:8px;bottom:auto;left:10px;right:auto;width:300px;max-height:calc(100vh - 20px)}
@@ -183,6 +204,10 @@ body.inxr #arui{display:block}
     <button class="btn" id="bCotes">Cotes</button>
     <button class="btn gold" id="bAR">Voir en AR</button>
   </div>
+  <div id="designs" class="glass" role="tablist" aria-label="Choisir le design">
+    <button data-d="1" class="on" role="tab">Design 1<small>New Design</small></button>
+    <button data-d="2" role="tab">Design 2<small>Version cannage</small></button>
+  </div>
   <div id="hint" class="glass"></div>
 
   <div id="info" class="card glass">
@@ -190,6 +215,7 @@ body.inxr #arui{display:block}
     <span class="tag" id="iTag">Pièce</span>
     <h2 id="iName">—</h2>
     <p id="iDesc"></p>
+    <div class="why" id="iWhy"><b>Pourquoi ?</b><span></span></div>
     <div class="dims" id="iDims"></div>
     <div class="row" id="iActs"></div>
   </div>
@@ -217,27 +243,14 @@ body.inxr #arui{display:block}
 </div>
 <div id="tip"></div>
 <div id="cotes"></div>
+<div id="veil">TabliCool</div>
 
 <div id="sheet">
   <div class="panel">
     <button class="x" id="sheetX" aria-label="Fermer">×</button>
     <h2>Tabli<em>Cool</em></h2>
-    <div style="color:var(--lilas);letter-spacing:.2em;text-transform:uppercase;font-size:12px">New Design · fiche de présentation</div>
-    <h3>Le concept</h3>
-    <p>Un frigo du désert intégré dans une table, comme un meuble de cuisine. Il rafraîchit sans électricité, par évaporation de l’eau à travers l’argile, dans l’esprit du zeer. Le nouveau design garde ce principe et ajoute des tiroirs, un couvercle coulissant, des bacs vivants et une étagère de jeunes pousses.</p>
-    <h3>Dimensions</h3>
-    <div class="kpis" id="sheetKpis"></div>
-    <h3>Matériaux</h3>
-    <div class="chips"><span>Noyer</span><span>Bois clair</span><span>Terre cuite</span><span>Laiton</span><span>Acier</span><span>Fibre naturelle</span></div>
-    <h3>Ce qu’il y a à découvrir</h3>
-    <ul>
-      <li>Trois tiroirs de chaque côté, sur glissières.</li>
-      <li>Un couvercle en terre cuite qui coulisse sur ses rails, sans être soulevé.</li>
-      <li>Deux bacs de terre cuite avec menthe et basilic, et douze petits pots sur l’étagère.</li>
-      <li>Un filet suspendu pour garder les pommes de terre à l’air.</li>
-      <li>Une potence avec crochets.</li>
-    </ul>
-    <div class="note" id="sheetNote">Maquette 3D. Les dimensions sont données à l’échelle réelle estimée. Les performances de conservation restent à tester.</div>
+    <div id="sheetSub" style="color:var(--lilas);letter-spacing:.2em;text-transform:uppercase;font-size:12px">New Design · fiche de présentation</div>
+    <div id="sheetDyn"></div>
   </div>
 </div>
 
@@ -317,13 +330,71 @@ const halo = (()=>{const c=document.createElement('canvas');c.width=c.height=256
 world.add(halo);
 
 function resize(){
-  const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h;
+  const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); wcResize(); camera.aspect=w/h;
   camera.fov = w/h < .8 ? 44 : (w/h < 1.2 ? 40 : 36);
   if(w/h < .8 && !renderer.xr.isPresenting) camera.setViewOffset(w,h,0,Math.round(h*0.17),w,h); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
   if(ready && !state.intro && !renderer.xr.isPresenting && !fly) refit();
 }
 addEventListener('resize', ()=>{ resize(); });
+
+/* ---------- effet aquarelle (post-traitement) : 1 = aquarelle, 0 = rendu normal ---------- */
+const WC_DUR=7000; // l'aquarelle s'efface en 7 s après le clic
+const wc={t0:null};
+const wcAmount=()=>wc.t0===null?1:Math.max(0,1-smoothstep01((performance.now()-wc.t0)/WC_DUR));
+function smoothstep01(x){ x=Math.min(1,Math.max(0,(x-.06)/.94)); return x*x*(3-2*x); }
+function wcStart(){ wc.t0=performance.now(); } function wcHold(){ wc.t0=null; }
+const wcRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:small?2:4,depthBuffer:true});
+const wcMat=new THREE.ShaderMaterial({
+  uniforms:{tDiffuse:{value:wcRT.texture},uRes:{value:new THREE.Vector2(1,1)},uAmt:{value:1}},
+  vertexShader:`varying vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader:`
+  uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uAmt; varying vec2 vUv;
+  float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+  float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y); }
+  float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<3;i++){ s+=a*vn(p); p*=2.03; a*=.5; } return s/.875; }
+  vec4 S(vec2 uv){ return texture2D(tDiffuse,uv); }
+  float L(vec2 uv){ vec3 c=S(uv).rgb; float l=dot(c,vec3(.299,.587,.114)); return l/(1.+l); }
+  void main(){
+    vec2 px=1./uRes; float k=uRes.y/900.;
+    vec4 c0=S(vUv); vec3 nrm=c0.a>.003?c0.rgb/c0.a:vec3(0.);
+    // tremblé du pinceau
+    vec2 wob=(vec2(fbm(vUv*uRes/70.),fbm(vUv*uRes/70.+7.3))-.5)*px*9.*k;
+    vec2 uv=vUv+wob;
+    // lavis : flou en étoile
+    vec4 acc=vec4(0.); float R=2.4*k;
+    for(int i=0;i<12;i++){ float a=float(i)*.5236; float r=(i-(i/2)*2==0)?1.:.55; acc+=S(uv+vec2(cos(a),sin(a))*px*R*r); }
+    vec4 b=acc/12.; float al=b.a; vec3 w=al>.003?b.rgb/al:vec3(0.);
+    w=pow(clamp(w,0.,2.),vec3(1./2.2));
+    // aplats : couleurs regroupées par paliers
+    w=mix(w,floor(w*6.+.5)/6.,.5);
+    // pigments qui s'accumulent
+    float pig=fbm(vUv*uRes/48.); w*=.84+.32*pig;
+    float lum=dot(w,vec3(.299,.587,.114)); w=mix(vec3(lum),w,1.75); w=mix(w,vec3(1.,.97,.9),.1); w*=1.05;
+    w=pow(clamp(w,0.,1.),vec3(2.2));
+    // contours à l'encre (Sobel)
+    float d=1.5*k; vec2 e=px*d;
+    float tl=L(uv+e*vec2(-1.,1.)),t=L(uv+e*vec2(0.,1.)),tr=L(uv+e*vec2(1.,1.)),l=L(uv+e*vec2(-1.,0.)),r=L(uv+e*vec2(1.,0.)),bl=L(uv+e*vec2(-1.,-1.)),bo=L(uv+e*vec2(0.,-1.)),br=L(uv+e*vec2(1.,-1.));
+    float gx=-tl-2.*l-bl+tr+2.*r+br, gy=-tl-2.*t-tr+bl+2.*bo+br;
+    float ink=smoothstep(.20,.55,length(vec2(gx,gy)));
+    ink*=.55+.45*fbm(vUv*uRes/9.);
+    vec3 inkc=vec3(.012,.008,.02);
+    w=mix(w,inkc,ink*.9);
+    // grain du papier
+    float gr=h21(floor(vUv*uRes/1.4)); w*=.93+.1*gr; w*=.96+.08*fbm(vUv*uRes/3.);
+    float aw=max(al,ink*.9);
+    vec3 col=mix(nrm,w,uAmt); float a=mix(c0.a,aw,uAmt);
+    gl_FragColor=vec4(col,a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    gl_FragColor.rgb*=gl_FragColor.a;
+  }`,
+  depthTest:false,depthWrite:false,transparent:false,blending:THREE.NoBlending
+});
+const wcScene=new THREE.Scene(), wcCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+{ const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),wcMat); q.frustumCulled=false; wcScene.add(q); }
+const _dbs=new THREE.Vector2();
+function wcResize(){ renderer.getDrawingBufferSize(_dbs); wcRT.setSize(_dbs.x,_dbs.y); wcMat.uniforms.uRes.value.copy(_dbs); }
 
 /* ---------- textures procédurales ---------- */
 function hash(i,j,s){ let h=(i*374761393+j*668265263+s*1442695041)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967295; }
@@ -361,6 +432,26 @@ TEX.terre=makeTex(texSize,(u,v)=>{const n=fbm(u*8,v*8,8,8,31,5),s=vnoise(u*160,v
 TEX.sol=makeTex(texSize,(u,v)=>{const n=fbm(u*24,v*24,24,24,41,5),p=vnoise(u*220,v*220,220,220,2)>.9?1.5:1;const c=lerp3(hex(0x1c0f08),hex(0x4a2b17),n);return [Math.min(255,c[0]*p),Math.min(255,c[1]*p),Math.min(255,c[2]*p)];});
 TEX.patate=makeTex(256,(u,v)=>{const n=fbm(u*10,v*10,10,10,51,4),e=vnoise(u*60,v*60,60,60,5)>.93?.6:1;const c=lerp3(hex(0x8a6234),hex(0xc79a5c),n);return [c[0]*e,c[1]*e,c[2]*e];});
 
+TEX.sable=makeTex(texSize,(u,v)=>{ const n=fbm(u*5,v*5,5,5,61,4), g=vnoise(u*200,v*200,200,200,9), g2=vnoise(u*90,v*90,90,90,12); const c=lerp3(hex(0x9c7036),hex(0xe6c486),Math.min(1,Math.max(0,(n-.25)*1.6+(g-.5)*.9))); const k=.82+.3*g2; return [c[0]*k,c[1]*k,c[2]*k]; });
+// design 2 : bois miel, cannage (trous octogonaux, alpha), chevrons, tressage
+TEX.miel=woodTex(hex(0x9c6a34),hex(0xe2ad6c),21,texSize);
+TEX.brun=woodTex(hex(0x5e3519),hex(0xa06a38),27,texSize);
+TEX.bordure=woodTex(hex(0x3f2312),hex(0x80522a),33,texSize);
+TEX.chevron=makeTex(128,(u,v)=>{ const f=((u*4+Math.abs(v-.5)*4)%1+1)%1; const on=f<.5; const n=vnoise(u*60,v*60,60,60,3)*.12;
+  const c=on?hex(0xa77540):hex(0x3a2011); return [c[0]*(1-n),c[1]*(1-n),c[2]*(1-n)]; });
+TEX.panier=makeTex(128,(u,v)=>{ const row=Math.floor(v*8), off=(row%2)*.5, cu=((u*4+off)%1+1)%1, cv=(v*8)%1;
+  const edge=Math.min(cu,1-cu,cv,1-cv)<.07; const n=vnoise(u*50,v*50,50,50,8)*.18; const c=edge?hex(0x3d2610):lerp3(hex(0x8d6a38),hex(0xc49c5c),row%2?.2+n:.6-n); return c; });
+TEX.canne=(()=>{ // 8 × 8 cellules : lanières paille, gros trou octogonal + petit trou en losange entre les cellules
+  const S=256,c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d'), N=8, p=S/N;
+  g.fillStyle='#c9a15a'; g.fillRect(0,0,S,S);
+  g.strokeStyle='rgba(120,80,30,.55)'; g.lineWidth=1.4;
+  for(let i=0;i<N;i++){ g.beginPath(); g.moveTo(i*p,0); g.lineTo(i*p,S); g.moveTo(0,i*p); g.lineTo(S,i*p); g.stroke(); }
+  g.globalCompositeOperation='destination-out';
+  const oct=(cx,cy,r)=>{ g.beginPath(); for(let k=0;k<8;k++){ const a=Math.PI/8+k*Math.PI/4; g.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);} g.closePath(); g.fill(); };
+  const dia=(cx,cy,r)=>{ g.beginPath(); g.moveTo(cx,cy-r); g.lineTo(cx+r,cy); g.lineTo(cx,cy+r); g.lineTo(cx-r,cy); g.closePath(); g.fill(); };
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++){ oct((i+.5)*p,(j+.5)*p,p*.3); dia(i*p,j*p,p*.13); }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; return t; })();
+
 /* ---------- matériaux ---------- */
 const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:0},o));
 const MATS={
@@ -372,11 +463,28 @@ const MATS={
   Tomate:()=>std(0xc0301c,{roughness:.35}), Oignon:()=>std(0xb7742f,{roughness:.5}), Fibre_filet:()=>std(0xb89f72,{roughness:.9,side:THREE.DoubleSide}),
   Tige_verte:()=>std(0x3f7a2a,{roughness:.6}), Feuille_menthe:()=>std(0x2f8a2c,{roughness:.5,side:THREE.DoubleSide}), Feuille_basilic:()=>std(0x5aa82a,{roughness:.45,side:THREE.DoubleSide}),
   Feuille_succulente:()=>std(0x6fa383,{roughness:.5,side:THREE.DoubleSide}), Feuille_ciboulette:()=>std(0x3b8a2a,{roughness:.5,side:THREE.DoubleSide}),
+  // design 2
+  Noyer_sombre:()=>std(0xffffff,{map:TEX.noyer,roughness:.46}), Bois_miel:()=>std(0xffffff,{map:TEX.miel,roughness:.5}),
+  Bois_planche_brun:()=>std(0xffffff,{map:TEX.brun,roughness:.5}), Bois_bordure:()=>std(0xffffff,{map:TEX.bordure,roughness:.48}),
+  Anneau_gravure_chevrons:()=>std(0xffffff,{map:TEX.chevron,roughness:.5}), Filet_bois_clair:()=>std(0xffffff,{map:TEX.clair,roughness:.5}),
+  Filet_gravure:()=>std(0x2e1a0d,{roughness:.6}), Terre_cuite_lisse:()=>std(0xc4663c,{roughness:.32}), Losange_terre_cuite:()=>std(0xd98a5e,{roughness:.4}),
+  Acier_boulon:()=>std(0xb9bdc4,{metalness:1,roughness:.3}),
+  Cannage:()=>std(0xffffff,{map:TEX.canne,alphaTest:.5,side:THREE.DoubleSide,roughness:.75}),
+  Plante_tige:()=>std(0x3f7a2a,{roughness:.6}), Plante_feuille_menthe:()=>std(0x2f8a2c,{roughness:.5,side:THREE.DoubleSide}), Plante_feuille_basilic:()=>std(0x5aa82a,{roughness:.45,side:THREE.DoubleSide}),
+  Plante_feuille_aloe:()=>std(0x6fa383,{roughness:.5,side:THREE.DoubleSide}), Plante_feuille_olivier:()=>std(0x7b9560,{roughness:.5,side:THREE.DoubleSide}),
+  Terreau_sombre:()=>std(0xffffff,{map:TEX.sol,bumpMap:TEX.sol,bumpScale:2,roughness:1}), Citron_jaune:()=>std(0xf0c020,{roughness:.35}),
+  Panier_tresse:()=>std(0xffffff,{map:TEX.panier,roughness:.9}), Natte_roulee:()=>std(0xd8bc7c,{roughness:.9}),
 };
+MATS.Sable=()=>std(0xffffff,{map:TEX.sable,bumpMap:TEX.sable,bumpScale:3.5,roughness:1});
+MATS.Calebasse=()=>std(0xc99a48,{roughness:.55}); MATS.Toile_jute=()=>std(0xb39a68,{roughness:1}); MATS.Arrosoir_vert=()=>std(0x4f7d5a,{metalness:.55,roughness:.42});
+MATS.Lanterne_flamme=()=>std(0xffd27a,{emissive:0xffb347,emissiveIntensity:1.6,roughness:.4}); MATS.Herbe_seche=()=>std(0x8d8a4d,{roughness:.9});
+const TILES={Cannage:[2.58,2.58],Anneau_gravure_chevrons:[3.8,3.8],Panier_tresse:[4,4]};
 const MATLABEL={Noyer:'Noyer',Bois_clair:'Bois clair',Bois_ustensile:'Bois',Terre_cuite:'Terre cuite',Terreau:'Terreau',Pomme_de_terre:'Végétal',Laiton:'Laiton',Acier_glissiere:'Acier',Inox:'Inox',Fer_noir:'Fer',
-  Ceramique_blanche:'Céramique',Ceramique_bleue:'Céramique',Verre:'Verre',Tomate:'Végétal',Oignon:'Végétal',Fibre_filet:'Fibre',Tige_verte:'Plante',Feuille_menthe:'Plante',Feuille_basilic:'Plante',Feuille_succulente:'Plante',Feuille_ciboulette:'Plante'};
+  Ceramique_blanche:'Céramique',Ceramique_bleue:'Céramique',Verre:'Verre',Tomate:'Végétal',Oignon:'Végétal',Fibre_filet:'Fibre',Tige_verte:'Plante',Feuille_menthe:'Plante',Feuille_basilic:'Plante',Feuille_succulente:'Plante',Feuille_ciboulette:'Plante',
+  Noyer_sombre:'Noyer',Bois_miel:'Bois miel',Bois_planche_brun:'Bois',Bois_bordure:'Bois',Anneau_gravure_chevrons:'Noyer gravé',Filet_bois_clair:'Bois clair',Filet_gravure:'Bois',Terre_cuite_lisse:'Terre cuite',Losange_terre_cuite:'Terre cuite',
+  Acier_boulon:'Acier',Cannage:'Cannage',Sable:'Sable',Calebasse:'Calebasse',Toile_jute:'Toile de jute',Arrosoir_vert:'Métal',Lanterne_flamme:'Verre',Herbe_seche:'Plante',Plante_tige:'Plante',Plante_feuille_menthe:'Plante',Plante_feuille_basilic:'Plante',Plante_feuille_aloe:'Plante',Plante_feuille_olivier:'Plante',Terreau_sombre:'Terreau',Citron_jaune:'Végétal',Panier_tresse:'Fibre tressée',Natte_roulee:'Fibre'};
 const matCache={};
-function matFor(name){ const base=name.replace(/_fil_[XYZ]$/,''); if(!matCache[base]) matCache[base]=(MATS[base]||(()=>std(0x999999)))(); return {mat:matCache[base],base,grain:/_fil_/.test(name)||base==='Bois_ustensile'}; }
+function matFor(name){ let base=name.replace(/_fil_[XYZ]$/,''); if(/^Cannage_/.test(base)) base='Cannage'; if(!matCache[base]) matCache[base]=(MATS[base]||(()=>std(0x999999)))(); return {mat:matCache[base],base,grain:/_fil_/.test(name)||base==='Bois_ustensile',tile:TILES[base]}; }
 
 /* ---------- pièces démontables ---------- */
 const SIDE=s=>s==='gauche'?-1:1;
@@ -403,38 +511,177 @@ function classify(name){
   if(name==='Panneau_lateral_gauche') return unit('pan_g',{label:'Panneau latéral gauche',mat:'Noyer',vec:[-2.7,0,0],delay:.5,desc:'Flanc en noyer qui ferme le côté gauche.'});
   if(name==='Panneau_lateral_droit') return unit('pan_d',{label:'Panneau latéral droit',mat:'Noyer',vec:[2.7,0,0],delay:.5,desc:'Flanc en noyer qui ferme le côté droit.'});
   if(/^(Plateau_table|Traverse_arriere)$/.test(name)) return unit('plateau',{label:'Plateau',mat:'Noyer',vec:[0,2.1,0],delay:.32,desc:'Grand plateau en noyer : il porte les bacs de plantes, le coffre et la zone de travail.'});
-  if(/^Coffre_gauche(_interieur)?$/.test(name)) return unit('coffre',{label:'Coffre de gauche',mat:'Noyer',vec:[-1.0,3.0,0],delay:.1,desc:'Caisson encastré dans le plateau, fermé par un couvercle coulissant.'});
-  if(/^(Couvercle_gauche|supor-couvert)$/.test(name)) return unit('couv',{label:'Couvercle coulissant',mat:'Terre cuite',kind:'lid',vec:[-1.4,4.4,0],delay:0,slideVec:[-1.31,0,0],desc:'Il glisse sur ses rails pour ouvrir le coffre, sans jamais être soulevé. Touche-le pour le faire coulisser.'});
-  if(/^(rail-couvert|Barre_couvercle_.*)$/.test(name)) return unit('rails',{label:'Rails du couvercle',mat:'Acier',vec:[-1.0,3.7,0],delay:.05,desc:'Glissières qui guident le couvercle et le retiennent.'});
+  if(/^Coffre_gauche(_interieur)?$/.test(name)) return unit('coffre',{label:'Coffre de gauche',mat:'Noyer',vec:[-1.0,3.0,0],delay:.1,desc:'Caisson encastré dans le plateau. Son couvercle reste sur le dessus et glisse pour l’ouvrir.',
+    why:'On l’ouvre sans jamais déposer le couvercle quelque part : il reste sur ses rails, au-dessus du coffre.'});
+  if(/^(Couvercle_gauche|supor-couvert)$/.test(name)) return unit('couv',{label:'Couvercle coulissant',mat:'Terre cuite',kind:'lid',vec:[-1.4,4.4,0],delay:0,slideVec:[-1.31,0,0],actOpen:'Faire coulisser',actClose:'Refermer',
+    desc:'Il glisse sur ses rails pour découvrir le coffre, sans jamais être soulevé. Touche-le pour le faire coulisser.',
+    why:'Un couvercle en terre cuite est lourd et fragile. S’il faut le soulever et le poser à chaque fois, il finit par tomber ou se casser. Ici on le pousse : il ne quitte jamais la table.',
+    slideHint:'Le couvercle glisse sur ses rails : on ne le soulève jamais, donc il ne tombe pas et ne se casse pas.'});
+  if(/^(rail-couvert|Barre_couvercle_.*)$/.test(name)) return unit('rails',{label:'Rails du couvercle',mat:'Acier',vec:[-1.0,3.7,0],delay:.05,desc:'Deux rails fixes guident le couvercle et le retiennent, du côté fermé comme du côté ouvert.',
+    why:'Les rails sont là pour protéger le couvercle : il ne peut ni se décaler, ni tomber, ni être posé par terre. Le geste est toujours le même, une seule main suffit.'});
   if(name==='Bacs_terre_cuite_droite') return unit('bacs',{label:'Bacs en terre cuite',mat:'Terre cuite',vec:[1.4,2.5,0],delay:.12,desc:'Deux compartiments en argile : menthe d’un côté, basilic de l’autre. L’argile poreuse aide à rafraîchir.'});
   if(name==='terreaux') return unit('terreau',{label:'Terreau',mat:'Terreau',vec:[1.4,3.1,0],delay:.06,desc:'Terre riche qui nourrit les herbes aromatiques.'});
   if(/^Menthe_tige_/.test(name)) return unit('menthe',{label:'Menthe',mat:'Plante',vec:[1.4,3.9,0],sway:true,desc:'Cinq tiges de menthe qui poussent dans le bac de droite.'});
   if(/^Basilic_tige_/.test(name)) return unit('basilic',{label:'Basilic',mat:'Plante',vec:[1.4,3.9,.4],sway:true,desc:'Basilic, planté dans l’autre compartiment.'});
   if(name==='Bac_terre_cuite_arriere') return unit('bac_ar',{label:'Bac arrière',mat:'Terre cuite',vec:[.6,2.5,-1.5],delay:.12,desc:'Bac en terre cuite à l’arrière du plateau.'});
-  if(name==='Couvercle_gauche.001') return unit('couv_bac',{label:'Couvercle du bac arrière',mat:'Terre cuite',vec:[.6,3.5,-1.5],desc:'Couvercle en terre cuite qui protège le bac arrière.'});
+  if(/^Couvercle_gauche\.?001$/.test(name)) return unit('couv_bac',{label:'Couvercle du bac arrière',mat:'Terre cuite',vec:[.6,3.5,-1.5],desc:'Couvercle en terre cuite qui protège le bac arrière.'});
   if(/^(Montant_etagere_large|Etagere_niveau_4)$/.test(name)) return unit('etagere',{label:'Étagère',mat:'Bois',vec:[-2.9,.4,-1.4],delay:.3,desc:'Quatre niveaux pour poser les petites plantes.'});
-  if((m=name.match(/^(?:Pot|Terre_pot|Plante)_etagere_(\d)_(\d)$/))) return unit('pot_'+m[1]+'_'+m[2],{label:'Petite plante · niveau '+m[1],mat:'Terre cuite',vec:[-2.9,.55,-2.4],desc:'Pot en terre cuite avec sa jeune pousse, posé sur l’étagère.'});
+  if((m=name.match(/^(?:Pot|Terre_pot|Plante)_etagere_(\d)_(\d)(?:_\d)?$/))) return unit('pot_'+m[1]+'_'+m[2],{label:'Petite plante · niveau '+m[1],mat:'Terre cuite',vec:[-2.9,.55,-2.4],desc:'Pot en terre cuite avec sa jeune pousse, posé sur l’étagère.'});
   if(/^(Potence|Crochet_potence_.*)$/.test(name)) return unit('potence',{label:'Potence',mat:'Fer',vec:[2.8,.6,-1.5],delay:.35,desc:'Mât métallique avec deux crochets pour suspendre.'});
   if(name==='Filet_suspendu') return unit('filet',{label:'Filet suspendu',mat:'Fibre',vec:[0,-.2,3.0],delay:.4,desc:'Hamac en fibre sous le plateau : il garde les pommes de terre à l’air, au frais.'});
   if((m=name.match(/^Pomme_de_terre_(\d)$/))) return unit('pdt_'+m[1],{label:'Pomme de terre '+m[1],kind:'item',mat:'Végétal',parent:'filet',vec:[(m[1]%3-1)*.5,.9,.1],desc:'Elle repose dans le filet, à l’abri de la lumière.'});
+  if(/^sable[_\s]*$/i.test(name)) return unit('sable',{label:'Sable',mat:'Sable',vec:[-1.0,1.7,0],delay:.06,desc:'Une couche de sable glissée sous le fond du coffre de gauche. Elle est cachée quand tout est monté : démonte le coffre pour la voir.'});
+  if((m=name.match(/^D1_([a-z]+)_\d+$/))){
+    const T={tabouret:['Tabouret en bois','Bois clair',[-1.4,0,1.1],'Un tabouret pour s’asseoir près de la table.'],
+      calebasses:['Calebasses','Calebasse',[-.8,0,1.2],'Deux calebasses séchées, qui servent de bols et de louches.'],
+      caisse:['Caisse de légumes','Bois clair',[-1.5,0,.5],'Oignons et tomates, à portée de main pour cuisiner.'],
+      sac:['Sac de jute','Toile de jute',[1.5,0,.3],'Un sac de jute plein de céréales ou de haricots.'],
+      arrosoir:['Arrosoir','Métal',[1.2,0,1.3],'Pour arroser les bacs et l’argile des loges.'],
+      lanterne:['Lanterne suspendue','Métal et verre',[1.3,.8,.9],'Accrochée à la potence : elle éclaire la table le soir.'],
+      herbes:['Bouquet d’herbes séchées','Plante',[.9,.8,-.5],'Un bouquet d’herbes qui sèche, suspendu à la potence.']}[m[1]];
+    if(T) return unit('d1_'+m[1],{label:T[0],mat:T[1],vec:T[2],delay:.1,desc:T[3],sway:m[1]==='lanterne'||m[1]==='herbes'});
+  }
   return unit('divers',{label:'Autre pièce',kind:'static'});
 }
+
+/* décor autour du design 1 (objets créés en code, repères en unités de scène : 1 unité ≈ 30 cm) */
+function decorD1(meshes){
+  const out=[]; let k=0;
+  const mk=(grp,geo,matName,pos,rot=[0,0,0],pivot=null,scl=null)=>{
+    const mat=new THREE.MeshStandardMaterial(); mat.name=matName;
+    if(pivot){ geo.rotateX(rot[0]); geo.rotateY(rot[1]); geo.rotateZ(rot[2]); geo.translate(pos[0],pos[1],pos[2]); pos=pivot; rot=[0,0,0]; }
+    const m=new THREE.Mesh(geo,mat); m.name='D1_'+grp+'_'+(k++); m.position.set(pos[0],pos[1],pos[2]); m.rotation.set(rot[0],rot[1],rot[2]); if(scl) m.scale.set(scl[0],scl[1],scl[2]);
+    root.add(m); out.push(m); return m; };
+  const cyl=(r1,r2,h,s=24)=>new THREE.CylinderGeometry(r1,r2,h,s), sph=(r,s=20)=>new THREE.SphereGeometry(r,s,14), box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+  // tabouret
+  { const X=-2.0,Z=2.35; mk('tabouret',cyl(.5,.5,.1,32),'Bois_clair',[X,1.5,Z]);
+    for(let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4; mk('tabouret',cyl(.055,.045,1.5,10),'Bois_clair',[X+Math.cos(a)*.34,.72,Z+Math.sin(a)*.34],[Math.sin(a)*.07,0,-Math.cos(a)*.07]); }
+    mk('tabouret',cyl(.36,.36,.04,24),'Bois_clair',[X,.55,Z]); }
+  // calebasses
+  { const g=(x,z,s,ry)=>{ mk('calebasses',sph(.4*s),'Calebasse',[x,.33*s,z],[0,ry,0],null,[1,.85,1]); mk('calebasses',cyl(.09*s,.2*s,.45*s,16),'Calebasse',[x,.78*s,z],[0,ry,.05]); };
+    g(-1.0,2.7,1,.4); g(-.3,2.9,.7,1.4); }
+  // caisse de légumes
+  { const X=-4.15,Z=.55, W=1.05, D=.8, H=.55;
+    mk('caisse',box(W,.06,D),'Bois_clair',[X,.03,Z]);
+    mk('caisse',box(W,H,.05),'Bois_clair',[X,H/2,Z+D/2]); mk('caisse',box(W,H,.05),'Bois_clair',[X,H/2,Z-D/2]);
+    mk('caisse',box(.05,H,D),'Bois_clair',[X+W/2,H/2,Z]); mk('caisse',box(.05,H,D),'Bois_clair',[X-W/2,H/2,Z]);
+    const rr=[[-.3,-.2],[.05,-.22],[.32,-.15],[-.25,.18],[.1,.2],[.33,.2]];
+    rr.forEach(([x,z],i)=>mk('caisse',sph(i%2?.14:.16,16),i%2?'Tomate':'Oignon',[X+x,.5+(i%3)*.02,Z+z])); }
+  // sac de jute
+  { const X=4.05,Z=.35; mk('sac',sph(.55),'Toile_jute',[X,.55,Z],[0,0,0],null,[1,1.1,.85]); mk('sac',cyl(.2,.32,.35,20),'Toile_jute',[X,1.2,Z]);
+    mk('sac',new THREE.TorusGeometry(.2,.03,8,20),'Fibre_filet',[X,1.28,Z],[Math.PI/2,0,0]); }
+  // arrosoir
+  { const X=3.7,Z=1.9; mk('arrosoir',cyl(.3,.3,.5,28),'Arrosoir_vert',[X,.25,Z]); mk('arrosoir',cyl(.04,.06,.75,10),'Arrosoir_vert',[X+.42,.55,Z],[0,0,-.95]);
+    mk('arrosoir',cyl(.12,.05,.1,16),'Arrosoir_vert',[X+.72,.9,Z],[0,0,-.95]); mk('arrosoir',new THREE.TorusGeometry(.2,.03,8,20,Math.PI),'Arrosoir_vert',[X-.1,.62,Z],[0,0,0]); }
+  // suspendus à la potence
+  const hk=n=>{ const m=meshes.find(x=>x.name===n); return m?new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()):null; };
+  const h1=hk('Crochet_potence_gauche'), h2=hk('Crochet_potence_droit');
+  if(h1){ const P=[h1.x,h1.y-.05,h1.z];
+    mk('lanterne',cyl(.012,.012,.55,6),'Fibre_filet',[0,-.27,0],[0,0,0],P);
+    mk('lanterne',cyl(.05,.16,.1,16),'Fer_noir',[0,-.6,0],[0,0,0],P);
+    mk('lanterne',cyl(.15,.15,.34,20,),'Verre',[0,-.82,0],[0,0,0],P);
+    mk('lanterne',sph(.07,12),'Lanterne_flamme',[0,-.82,0],[0,0,0],P);
+    mk('lanterne',cyl(.17,.17,.05,20),'Fer_noir',[0,-1.02,0],[0,0,0],P); }
+  if(h2){ const P=[h2.x,h2.y-.05,h2.z];
+    mk('herbes',cyl(.012,.012,.3,6),'Fibre_filet',[0,-.15,0],[0,0,0],P);
+    mk('herbes',new THREE.ConeGeometry(.17,.62,14),'Herbe_seche',[0,-.62,0],[Math.PI,0,0],P);
+    mk('herbes',new THREE.TorusGeometry(.05,.015,6,12),'Fibre_filet',[0,-.34,0],[Math.PI/2,0,0],P); }
+  return out;
+}
+
+/* ----- design 2 : table à cannage (modèle en mètres, agrandi ×3,3 pour garder la même échelle de scène) ----- */
+function classify2(name){
+  let m;
+  if(/^(Plateau_bordure_gauche|Plateau_filet_gauche|Insert_bac_bois)/.test(name)) return unit('plateau',{label:'Plateau en bois',mat:'Bois miel',vec:[0,2.5,0],delay:.36,desc:'Planches de bois miel assemblées dans un cadre en noyer, avec une bande de chevrons gravés. Il est découpé pour recevoir le bac.'});
+  if(/^(Anneau_bac|Bassin_central_terre_cuite|Compartiment_terre_cuite_)/.test(name)) return unit('bac',{label:'Bac en terre cuite',mat:'Terre cuite',vec:[0,1.9,0],delay:.2,desc:'Trois compartiments en argile encastrés dans le plateau, entourés d’un anneau en noyer gravé. C’est la terre cuite qui rafraîchit, par évaporation.'});
+  if(name==='SABLE') return unit('sable',{label:'Couche de sable',mat:'Sable',vec:[0,-.6,0],delay:.45,desc:'Une couche de sable placée dans le caisson, sous les compartiments en terre cuite.'});
+  if(/^Couvercle_droit\.?001$/.test(name)) return unit('couv_g',{label:'Couvercle de gauche',mat:'Noyer',kind:'lid',vec:[-1.9,3.5,0],delay:0,slideVec:[0,.5,.45],actOpen:'Soulever',actClose:'Reposer',desc:'Couvercle en noyer avec un losange en terre cuite. Il se soulève par sa poignée sculptée.'});
+  if(name==='Couvercle_central_pose_filet') return unit('couv_c',{label:'Couvercle central',mat:'Noyer',kind:'lid',vec:[0,3.9,0],delay:0,slideVec:[0,.5,.45],actOpen:'Soulever',actClose:'Reposer',desc:'Couvercle du compartiment du milieu, plus étroit que les deux autres.'});
+  if(name==='Couvercle_droit_panneau') return unit('couv_d',{label:'Couvercle de droite',mat:'Noyer',kind:'lid',vec:[1.9,3.5,0],delay:0,slideVec:[0,.5,.45],actOpen:'Soulever',actClose:'Reposer',desc:'Couvercle en noyer avec un losange en terre cuite, jumeau de celui de gauche.'});
+  if(name==='Caisson_canne_avant') return unit('canne_av',{label:'Cannage avant',mat:'Cannage',vec:[0,0,2.7],delay:.4,desc:'Panneau de cannage : des lanières tressées qui laissent passer l’air autour des bacs.'});
+  if(name==='Caisson_canne_arriere') return unit('canne_ar',{label:'Cannage arrière',mat:'Cannage',vec:[0,0,-2.7],delay:.4,desc:'Panneau de cannage arrière, tressé comme l’avant.'});
+  if(name==='Caisson_canne_gauche') return unit('canne_g',{label:'Cannage gauche',mat:'Cannage',vec:[-3.3,0,0],delay:.4,desc:'Côté gauche du caisson, en cannage.'});
+  if(name==='Caisson_canne_droit') return unit('canne_d',{label:'Cannage droit',mat:'Cannage',vec:[3.3,0,0],delay:.4,desc:'Côté droit du caisson, en cannage.'});
+  if(/^Caisson_(fond|montant_|rail_)/.test(name)) return unit('cadre',{label:'Cadre du caisson',mat:'Noyer',vec:[0,-1.4,0],delay:.55,desc:'Ossature en noyer qui tient les quatre panneaux de cannage.'});
+  if(/^Latte_support_bac_/.test(name)) return unit('lattes',{label:'Lattes de soutien',mat:'Bois',vec:[0,.9,0],delay:.28,desc:'Deux lattes sur lesquelles reposent les compartiments en terre cuite.'});
+  if(/^Cadre_interieur_/.test(name)) return unit('cadre_int',{label:'Cadre intérieur',mat:'Noyer',vec:[0,-.8,0],delay:.5,desc:'Cadre qui renforce le dessous du plateau.'});
+  if((m=name.match(/^Pied_(exterieur|interieur)_(arriere|avant)_(gauche|droit)$/))) return unit('pied_'+m[1][0]+m[2][0]+m[3][0],{label:'Pied '+m[1].replace('exterieur','extérieur').replace('interieur','intérieur')+' '+(m[2]==='avant'?'avant':'arrière')+' '+m[3],mat:'Noyer',auto:{k:m[1]==='exterieur'?1.8:1.0,dy:-1.2,diag:true},delay:.6,desc:'Pied en noyer, assemblé aux traverses par des boulons.'});
+  if((m=name.match(/^Traverse_(haute|basse_longue|basse_bout)_?(.*)$/))) return unit('trav_'+name,{label:'Traverse '+(m[1]==='haute'?'haute':'basse'),mat:'Noyer',auto:{k:2.3,dy:m[1]==='haute'?-.5:-1.4},delay:.62,desc:'Barre en noyer qui relie les pieds et rigidifie la table.'});
+  if(/^Boulon_/.test(name)) return unit('boulons',{label:'Boulons en acier',mat:'Acier',vec:[0,-2.4,0],delay:.7,desc:'Les boulons assemblent pieds et traverses : on peut tout démonter avec une clé.'});
+  if(/^(Pot_menthe|Terreau_menthe|Plante_menthe)$/.test(name)) return unit('d_menthe',{label:'Menthe en pot',mat:'Plante',vec:[1.2,2.9,.6],delay:.05,desc:'Un pot de menthe posé sur le plateau.'});
+  if(/^(Pot_basilic|Terreau_basilic|Plante_basilic)$/.test(name)) return unit('d_basilic',{label:'Basilic en pot',mat:'Plante',vec:[1.2,2.9,-.8],delay:.05,desc:'Un pot de basilic à portée de main.'});
+  if(/^(Pot_aloe|Terreau_aloe|Plante_aloe)$/.test(name)) return unit('d_aloe',{label:'Aloès',mat:'Plante',vec:[-1.3,2.9,0],delay:.05,desc:'Un petit aloès, une plante qui aime la chaleur.'});
+  if(/^(Bol_citrons|Citron_\d)$/.test(name)) return unit('d_citrons',{label:'Bol de citrons',mat:'Terre cuite',vec:[-1.3,3.2,1.2],delay:.05,desc:'Un bol en terre cuite avec des citrons.'});
+  if(/^Cruche_/.test(name)) return unit('d_cruche',{label:'Cruche en terre cuite',mat:'Terre cuite',vec:[-1.5,2.9,-1.1],delay:.05,desc:'Cruche à anse, en terre cuite lisse.'});
+  if(/^(Jarre_|Terreau_jarre|Arbuste_jarre)/.test(name)) return unit('d_jarre',{label:'Jarre et arbuste',mat:'Terre cuite',vec:[-1.1,0,.9],delay:.1,desc:'Grande jarre à deux anses avec son arbuste, posée à côté de la table.'});
+  if(/^(Pot_olivier|Terreau_olivier|Arbuste_pot)$/.test(name)) return unit('d_olivier',{label:'Olivier en pot',mat:'Terre cuite',vec:[1.1,0,.9],delay:.1,desc:'Un olivier en pot, de l’autre côté de la table.'});
+  if(name==='Panier_pouf_tresse') return unit('d_pouf',{label:'Pouf tressé',mat:'Fibre tressée',vec:[-.9,0,1.6],delay:.1,desc:'Pouf en fibre tressée pour s’asseoir près de la table.'});
+  if(name==='Natte_roulee') return unit('d_natte',{label:'Natte roulée',mat:'Fibre',vec:[1.0,0,1.6],delay:.1,desc:'Natte roulée, rangée contre la table.'});
+  return unit('divers',{label:'Autre pièce',kind:'static'});
+}
+
+/* ---------- les deux designs ---------- */
+const STEPS1=[
+  {t:'Le nouveau design',d:'Une table-frigo en noyer et en terre cuite. Elle rafraîchit sans électricité et reste vivante : herbes, petites pousses, légumes.',u:()=>state.units,dir:[.62,.42,1]},
+  {t:'Les bacs vivants',d:'Deux compartiments en argile, de la terre, de la menthe et du basilic. L’argile poreuse est le cœur du refroidissement par évaporation.',u:()=>['bacs','terreau','menthe','basilic'].map(i=>UNITS[i]),dir:[-.4,.7,1]},
+  {t:'Un couvercle qui ne se soulève jamais',d:'Un couvercle en terre cuite est lourd et fragile : à force de le soulever et de le reposer, il tombe ou se casse. Ici, on le pousse. Il glisse et le coffre s’ouvre.',u:()=>['couv','coffre','rails'].map(i=>UNITS[i]),dir:[.5,.6,1],act:()=>{UNITS.couv.st=1;}},
+  {t:'Des rails pour le protéger',d:'Deux rails fixes guident le couvercle et le retiennent. Il ne peut ni se décaler, ni tomber, ni finir par terre. Une seule main suffit, et le geste est toujours le même.',u:()=>['couv','rails'].map(i=>UNITS[i]),dir:[.1,.9,1],act:()=>{UNITS.couv.st=1;}},
+  {t:'Les tiroirs sur glissières',d:'Trois tiroirs de chaque côté, avec les objets du quotidien rangés à portée de main.',u:()=>byPrefix('tir_'),dir:[.2,.35,1],act:()=>byPrefix('tir_').forEach(u=>u.st=1)},
+  {t:'Le filet suspendu',d:'Les pommes de terre restent à l’air sous le plateau, à l’abri de la lumière.',u:()=>[UNITS.filet,...byPrefix('pdt_')],dir:[0,.2,1]},
+  {t:'L’étagère de pousses',d:'Douze petits pots en terre cuite : menthe, basilic, succulentes et ciboulette.',u:()=>[UNITS.etagere,...byPrefix('pot_')],dir:[-.6,.15,1]},
+  {t:'Démonter, remonter',d:'Chaque pièce se démonte et se remonte. Touche-les, ou utilise le curseur Éclater.',u:()=>state.units,dir:[.7,.5,1],act:()=>setExplode(1)},
+];
+const STEPS2=[
+  {t:'La version à cannage',d:'Une table en bois miel et noyer, un caisson en cannage sous le plateau et trois compartiments en terre cuite encastrés.',u:()=>state.units.filter(u=>!u.id.startsWith('d_')),dir:[.62,.42,1]},
+  {t:'Le bac en terre cuite',d:'Trois compartiments en argile, fermés par trois couvercles à losange. Soulève un couvercle pour voir l’intérieur.',u:()=>['bac','couv_g','couv_c','couv_d'].map(i=>UNITS[i]),dir:[.1,.95,1],act:()=>{UNITS.couv_c.st=1;}},
+  {t:'Le caisson en cannage',d:'Quatre panneaux de cannage tressé, tenus par une ossature en noyer. Le tressage laisse passer l’air autour des bacs.',u:()=>['canne_av','canne_ar','canne_g','canne_d','cadre','lattes'].map(i=>UNITS[i]),dir:[.5,.25,1]},
+  {t:'Pieds et traverses boulonnés',d:'Pieds et traverses sont assemblés par des boulons en acier : la table se monte et se démonte avec une simple clé.',u:()=>state.units.filter(u=>/^(pied_|trav_|boulons)/.test(u.id)),dir:[.7,.15,1]},
+  {t:'Un décor vivant',d:'Menthe, basilic, aloès, citrons, jarre, olivier : la table s’installe dans un coin de verdure.',u:()=>state.units,dir:[.3,.45,1]},
+  {t:'Démonter, remonter',d:'Chaque pièce se démonte et se remonte. Touche-les, ou utilise le curseur Éclater.',u:()=>state.units,dir:[.7,.5,1],act:()=>setExplode(1)},
+];
+const DESIGNS={
+  1:{n:1,decor:decorD1,file:'./tablicool.glb',ar:'./tablicool_ar.glb',scale:1,classify,steps:STEPS1,brand:'New Design',title:'TabliCool · New Design',
+     body:/^(plateau|pan_|cais_|tir_)/,nodeNames:false,
+     hint:'Touche un tiroir ou le couvercle pour les ouvrir.',
+     kpis:m=>[[m.L,'cm · longueur'],[m.P,'cm · profondeur'],[m.H,'cm · hauteur du plateau'],[m.HT,'cm · hauteur avec étagère'],[m.n,'pièces à démonter']],
+     sub:'New Design · fiche de présentation',
+     concept:'Un frigo du désert intégré dans une table, comme un meuble de cuisine. Il rafraîchit sans électricité, par évaporation de l’eau à travers l’argile, dans l’esprit du zeer. Le nouveau design garde ce principe et ajoute des tiroirs, un couvercle coulissant, des bacs vivants et une étagère de jeunes pousses.',
+     why:{h:'Pourquoi un couvercle qui coulisse ?',p:'Un couvercle en terre cuite est lourd et fragile. S’il faut le soulever et le poser à chaque ouverture, il finit par tomber, se fendre ou se perdre, et on le pose n’importe où.',
+       li:['Il reste toujours sur la table : on le pousse, il glisse sur ses rails, le coffre s’ouvre.','Il ne se soulève jamais, donc il y a beaucoup moins de risques de chute et de casse.','Deux rails fixes le guident et le retiennent : pas de décalage, une seule main suffit.','Résultat : un couvercle qui dure plus longtemps et un geste simple, le même à chaque fois.']},
+     mats:['Noyer','Bois clair','Terre cuite','Laiton','Acier','Fibre naturelle'],
+     discover:['Trois tiroirs de chaque côté, sur glissières.','Un couvercle en terre cuite qui coulisse sur ses rails : on ne le soulève jamais, il ne se casse pas.','Deux bacs de terre cuite avec menthe et basilic, et douze petits pots sur l’étagère.','Un filet suspendu pour garder les pommes de terre à l’air.','Une potence avec crochets.'],
+     note:'Maquette 3D. Les dimensions sont données à l’échelle réelle estimée. Les performances de conservation restent à tester.'},
+  2:{n:2,file:'./tablicool2.glb',ar:'./tablicool2.glb',scale:3.3,zoom:.72,classify:classify2,steps:STEPS2,brand:'Version cannage',title:'TabliCool · Version cannage',
+     body:/^(plateau|bac|canne_|cadre|lattes|pied_|trav_|boulons|couv_)/,nodeNames:true,
+     hint:'Touche un couvercle pour le soulever, ou un panneau pour le détacher.',
+     kpis:m=>[[m.L,'cm · longueur'],[m.P,'cm · profondeur'],[m.H,'cm · hauteur du plateau'],[m.n,'pièces à démonter']],
+     sub:'Version cannage · fiche de présentation',
+     concept:'La même table-frigo dans une version à cannage : un plateau en bois miel, trois compartiments en terre cuite encastrés et fermés par trois couvercles à losange, et un caisson en cannage sous le plateau. Le principe reste le même : la terre cuite rafraîchit par évaporation, sans électricité.',
+     why:null,
+     mats:['Noyer','Bois miel','Terre cuite','Cannage','Acier'],
+     discover:['Trois couvercles à losange, à soulever par leur poignée sculptée.','Un caisson en cannage tressé, qui laisse passer l’air.','Une table assemblée par des boulons : elle se démonte pièce par pièce.','Un décor vivant : menthe, basilic, aloès, citrons, jarre et olivier.'],
+     note:'Maquette 3D à l’échelle réelle estimée (160 × 80 cm). Les dimensions sont à confirmer avec les artisans.'},
+};
+let D=DESIGNS[1];
 
 /* ---------- chargement ---------- */
 const root = new THREE.Group(); world.add(root);
 let ready=false;
 const state={mode:'explore',G:0,Gt:0,Gprev:0,sel:null,units:[],intro:true,auto:false,cotes:false};
 const pickables=[]; const dimInfo={};
-new GLTFLoader().load('./tablicool.glb', gltf=>{ build(gltf.scene); ready=true; $('#ld').style.display='none'; $('#enter').style.display='inline-block'; },
-  e=>{ const p=e.total?Math.round(e.loaded/e.total*100):50; $('#bar').style.width=p+'%'; $('#loadTxt').textContent='Chargement '+p+' %'; },
-  err=>{ $('#loadTxt').textContent='Erreur de chargement'; console.error(err); });
+function loadGLB(url,onProg){ return new Promise((res,rej)=>new GLTFLoader().load(url,g=>res(g),onProg,rej)); }
+loadGLB('./tablicool.glb',e=>{ const p=e.total?Math.round(e.loaded/e.total*100):50; $('#bar').style.width=p+'%'; $('#loadTxt').textContent='Chargement '+p+' %'; })
+  .then(gltf=>{ build(gltf.scene); fillSheet(); ready=true; $('#ld').style.display='none'; $('#enter').style.display='inline-block'; })
+  .catch(err=>{ $('#loadTxt').textContent='Erreur de chargement'; console.error(err); });
 
 function build(model){
   const meshes=[]; model.traverse(o=>{ if(o.isMesh) meshes.push(o); });
+  model.scale.setScalar(D.scale);
   model.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(model), c=box.getCenter(new THREE.Vector3());
   model.position.set(-c.x,-box.min.y,-c.z); root.add(model); model.updateMatrixWorld(true);
-  for(const m of meshes) classify(m.name).meshes.push(m);
+  if(D.decor) meshes.push(...D.decor(meshes));
+  for(const m of meshes){ const nm=(D.nodeNames&&m.parent&&m.parent.type==='Group'&&m.parent!==model&&m.parent.name)?m.parent.name:m.name; D.classify(nm).meshes.push(m); }
   const ids=Object.keys(UNITS);
   for(const id of ids){ UNITS[id].group=new THREE.Group(); UNITS[id].group.name=id; }
   for(const id of ids){ const u=UNITS[id]; (u.parent?UNITS[u.parent].group:root).add(u.group); }
@@ -444,11 +691,11 @@ function build(model){
       const mats=Array.isArray(m.material)?m.material:[m.material];
       const out=mats.map(mm=>{ const r=matFor(mm.name||''); if(!u.matBase) u.matBase=r.base; return r; });
       m.material=out.length===1?out[0].mat:out.map(r=>r.mat);
-      if(out.length===1&&out[0].mat.map) boxUV(m,out[0].grain);
+      if(out.length===1&&out[0].mat.map) boxUV(m,out[0].grain,out[0].tile);
       m.castShadow=true; m.receiveShadow=true;
       u.group.attach(m);
       m.userData.unit=u; m.userData.baseRot=m.rotation.clone();
-      if(u.sway||/^Plante_etagere/.test(m.name)) m.userData.sway=Math.random()*6.28;
+      if(u.sway||/^(Plante_|Arbuste_)/.test(m.name)) m.userData.sway=Math.random()*6.28;
       pickables.push(m);
     }
     if(!u.mat&&u.matBase) u.mat=MATLABEL[u.matBase]||'';
@@ -458,23 +705,27 @@ function build(model){
   // boîtes englobantes (assemblé) -> dimensions
   const all=new THREE.Box3();
   for(const u of state.units){ const b=new THREE.Box3(); for(const m of u.meshes) b.union(new THREE.Box3().setFromObject(m)); u.box0=b; all.union(b);
-    const s=b.getSize(new THREE.Vector3()); u.dim=[Math.round(s.x*REAL*100),Math.round(s.z*REAL*100),Math.round(s.y*REAL*100)]; }
-  const body=new THREE.Box3(); for(const u of state.units) if(/^(plateau|pan_|cais_|tir_)/.test(u.id)) body.union(u.box0);
-  const top=UNITS.plateau.box0.max.y;
+    const s=b.getSize(new THREE.Vector3()); const r1=v=>Math.max(1,Math.round(v*REAL*100)); u.dim=[r1(s.x),r1(s.z),r1(s.y)]; }
+  const body=new THREE.Box3(); for(const u of state.units) if(D.body.test(u.id)) body.union(u.box0);
+  const top=UNITS.plateau.box0.max.y, bc=body.getCenter(new THREE.Vector3());
+  // pièces dont le sens d'éclatement dépend de leur position (pieds, traverses)
+  for(const u of state.units) if(u.auto){ const c=u.box0.getCenter(new THREE.Vector3()), dx=c.x-bc.x, dz=c.z-bc.z, k=u.auto.k;
+    if(u.auto.diag) u.vec=[Math.sign(dx||1)*k,u.auto.dy,Math.sign(dz||1)*k];
+    else u.vec=Math.abs(dx)>Math.abs(dz)?[Math.sign(dx)*k,u.auto.dy,0]:[0,u.auto.dy,Math.sign(dz||1)*k]; }
   dimInfo.body=body; dimInfo.top=top; dimInfo.all=all;
   dimInfo.L=Math.round((body.max.x-body.min.x)*REAL*100); dimInfo.P=Math.round((body.max.z-body.min.z)*REAL*100); dimInfo.H=Math.round(top*REAL*100);
-  dimInfo.HT=Math.round((all.max.y)*REAL*100);
-  dimInfo.n=state.units.length; dimInfo.meshes=pickables.length;
-  fillSheet(); buildCotes(); frameCamera();
+  dimInfo.HT=Math.round((D.n===1?all.max.y:body.max.y)*REAL*100);
+  dimInfo.n=state.units.filter(u=>!/^d1?_/.test(u.id)).length; dimInfo.meshes=pickables.length;
+  buildCotes(); frameCamera();
 }
-function boxUV(mesh,grain){
+function boxUV(mesh,grain,customTile){
   const g=mesh.geometry; if(g.userData.uvDone) return; g.userData.uvDone=true;
   g.computeBoundingBox(); const sz=g.boundingBox.getSize(new THREE.Vector3());
   mesh.updateWorldMatrix(true,false); const e=mesh.matrixWorld.elements;
   const sc=[Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10])];
   const pos=g.attributes.position, nor=g.attributes.normal; if(!nor) return;
   const uv=new Float32Array(pos.count*2); const dims=[sz.x*sc[0],sz.y*sc[1],sz.z*sc[2]]; const gAx=dims.indexOf(Math.max(...dims));
-  const tile=grain?[1/0.9,1/0.35]:[1/0.5,1/0.5];
+  const tile=customTile||(grain?[1/0.9,1/0.35]:[1/0.5,1/0.5]);
   for(let i=0;i<pos.count;i++){
     const p=[pos.getX(i)*sc[0],pos.getY(i)*sc[1],pos.getZ(i)*sc[2]],n=[Math.abs(nor.getX(i)),Math.abs(nor.getY(i)),Math.abs(nor.getZ(i))];
     const d=n[0]>n[1]&&n[0]>n[2]?0:(n[1]>n[2]?1:2); let a,b;
@@ -497,11 +748,11 @@ function fitDist(size,dirFactor=1){
 }
 function frameCamera(){
   const box=new THREE.Box3().setFromObject(root), s=box.getSize(new THREE.Vector3());
-  homeTarget.set(0,s.y*0.42,0); homeDist=fitDist(s);
+  homeTarget.set(0,s.y*(D.n===2?0.34:0.42),0); homeDist=fitDist(s)*(D.zoom||1);
   controls.target.copy(homeTarget);
   camera.position.copy(homeTarget).addScaledVector(new THREE.Vector3(-0.35,0.55,1).normalize(),homeDist*1.7); controls.update();
 }
-function refit(){ const s=dimInfo.all?dimInfo.all.getSize(new THREE.Vector3()):new THREE.Vector3(6,5,3); homeDist=fitDist(s); }
+function refit(){ const s=dimInfo.all?dimInfo.all.getSize(new THREE.Vector3()):new THREE.Vector3(6,5,3); homeDist=fitDist(s)*(D.zoom||1); }
 let fly=null;
 function flyTo(target,offset,dur=2.2,done){ fly={t:0,dur,from:camera.position.clone(),fromT:controls.target.clone(),to:target.clone().add(offset),toT:target.clone(),done}; controls.enabled=false; }
 
@@ -528,11 +779,12 @@ function renderInfo(){
   const u=state.sel,p=$('#info');
   if(!u||tour.on){ p.classList.remove('show'); return; }
   $('#iTag').textContent=u.mat||'Pièce'; $('#iName').textContent=u.label; $('#iDesc').textContent=u.desc;
+  const why=$('#iWhy'); why.classList.toggle('show',!!u.why); why.querySelector('span').textContent=u.why||'';
   $('#iDims').innerHTML=u.dim?`<div><b>${u.dim[0]}</b><small>Long. cm</small></div><div><b>${u.dim[1]}</b><small>Prof. cm</small></div><div><b>${u.dim[2]}</b><small>Haut. cm</small></div>`:'';
   const acts=$('#iActs'); acts.innerHTML='';
   const add=(t,fn,pri)=>{const b=document.createElement('button');b.className='btn'+(pri?' pri':'');b.textContent=t;b.onclick=fn;acts.appendChild(b);};
   if(u.kind==='drawer') add(u.st?'Fermer':'Ouvrir',()=>{u.st=u.st?0:1;renderInfo();},true);
-  if(u.kind==='lid') add(u.st?'Refermer':'Faire coulisser',()=>{u.st=u.st?0:1;renderInfo();},true);
+  if(u.kind==='lid') add(u.st?(u.actClose||'Refermer'):(u.actOpen||'Faire coulisser'),()=>{u.st=u.st?0:1;renderInfo();if(u.st&&u.slideHint)hint(u.slideHint,6500);},true);
   add(u.ft?'Remonter':'Démonter',()=>{u.ft=u.ft?0:1;renderInfo();updateState();},!(u.kind==='drawer'||u.kind==='lid'));
   p.classList.add('show');
 }
@@ -547,7 +799,7 @@ cv.addEventListener('pointerup',e=>{
     if(!u) select(null);
     else{ select(u);
       if(state.mode==='detach'){ u.ft=u.ft?0:1; renderInfo(); updateState(); }
-      else if(u.kind==='drawer'||u.kind==='lid'){ u.st=u.st?0:1; renderInfo(); } }
+      else if(u.kind==='drawer'||u.kind==='lid'){ u.st=u.st?0:1; renderInfo(); if(u.st&&u.slideHint) hint(u.slideHint,6500); } }
   }
   down=null;
 });
@@ -562,7 +814,7 @@ cv.addEventListener('pointerleave',()=>tip.style.opacity=0);
 /* ---------- UI ---------- */
 document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#mode button').forEach(x=>x.classList.toggle('on',x===b)); state.mode=b.dataset.m;
-  hint(state.mode==='detach'?'Touche une pièce pour la détacher ou la replacer.':'Touche un tiroir ou le couvercle pour les ouvrir.');
+  hint(state.mode==='detach'?'Touche une pièce pour la détacher ou la replacer.':D.hint);
 });
 const bAll=$('#bAll'),rng=$('#rng');
 function updateState(){
@@ -578,15 +830,22 @@ $('#bReset').onclick=()=>{ if(tour.on) endTour(); flyTo(homeTarget,homeDir.clone
 $('#enter').onclick=()=>{
   if(!ready) return;
   if(isIOS) setTimeout(()=>prepareUSDZ().catch(e=>console.warn('USDZ',e)),3500);
+  wcStart();
   $('#intro').classList.add('out'); document.body.classList.add('live'); state.intro=false;
   flyTo(homeTarget,homeDir.clone().multiplyScalar(homeDist),3.0,()=>{ hint(isTouch?'Glisse pour tourner · pince pour zoomer · touche une pièce':'Glisse pour tourner · molette pour zoomer · clique une pièce',6500); });
 };
 
 /* ---------- fiche & cotes ---------- */
 function fillSheet(){
-  const m=dimInfo;
-  $('#sheetKpis').innerHTML=[[m.L,'cm · longueur'],[m.P,'cm · profondeur'],[m.H,'cm · hauteur du plateau'],[m.HT,'cm · hauteur avec étagère'],[m.n,'pièces à démonter']]
-    .map(([v,l])=>`<div><b>${v}</b><small>${l}</small></div>`).join('');
+  const m=dimInfo, w=D.why;
+  $('#sheetSub').textContent=D.sub;
+  $('#sheetDyn').innerHTML=
+    `<h3>Le concept</h3><p>${D.concept}</p>`+
+    (w?`<div class="why2"><h3>${w.h}</h3><p>${w.p}</p><ul>${w.li.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:'')+
+    `<h3>Dimensions</h3><div class="kpis">${D.kpis(m).map(([v,l])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>`+
+    `<h3>Matériaux</h3><div class="chips">${D.mats.map(t=>`<span>${t}</span>`).join('')}</div>`+
+    `<h3>Ce qu’il y a à découvrir</h3><ul>${D.discover.map(t=>`<li>${t}</li>`).join('')}</ul>`+
+    `<div class="note">${D.note}</div>`;
 }
 const sheet=$('#sheet');
 $('#bSheet').onclick=()=>sheet.classList.add('show'); $('#sheetX').onclick=()=>sheet.classList.remove('show');
@@ -595,6 +854,8 @@ sheet.addEventListener('pointerdown',e=>{ if(e.target===sheet) sheet.classList.r
 const coteLines=new THREE.Group(); coteLines.visible=false; world.add(coteLines);
 const coteDefs=[];
 function buildCotes(){
+  coteDefs.forEach(c=>c.el.remove()); coteDefs.length=0;
+  while(coteLines.children.length){ const c=coteLines.children[0]; coteLines.remove(c); c.geometry.dispose(); }
   const b=dimInfo.body, off=.55, y0=.02, mat=new THREE.LineBasicMaterial({color:0xF9D58B,depthTest:false,transparent:true});
   const mk=(a,c,label)=>{ const g=new THREE.BufferGeometry(); const d=new THREE.Vector3().subVectors(c,a).normalize();
     const n=new THREE.Vector3(d.z,d.x,0).normalize().multiplyScalar(.12); if(n.lengthSq()===0) n.set(.12,0,0);
@@ -621,22 +882,13 @@ function updateCotes(){
 /* ---------- visite guidée ---------- */
 const tour={on:false,i:0};
 const byPrefix=p=>state.units.filter(u=>u.id.startsWith(p));
-const STEPS=[
-  {t:'Le nouveau design',d:'Une table-frigo en noyer et en terre cuite. Elle rafraîchit sans électricité et reste vivante : herbes, petites pousses, légumes.',u:()=>state.units,dir:[.62,.42,1]},
-  {t:'Les bacs vivants',d:'Deux compartiments en argile, de la terre, de la menthe et du basilic. L’argile poreuse est le cœur du refroidissement par évaporation.',u:()=>['bacs','terreau','menthe','basilic'].map(i=>UNITS[i]),dir:[-.4,.7,1]},
-  {t:'Le couvercle coulissant',d:'Il glisse sur ses rails pour ouvrir le coffre, sans jamais être soulevé : on garde les mains libres.',u:()=>['couv','coffre','rails'].map(i=>UNITS[i]),dir:[.5,.6,1],act:()=>{UNITS.couv.st=1;}},
-  {t:'Les tiroirs sur glissières',d:'Trois tiroirs de chaque côté, avec les objets du quotidien rangés à portée de main.',u:()=>byPrefix('tir_'),dir:[.2,.35,1],act:()=>byPrefix('tir_').forEach(u=>u.st=1)},
-  {t:'Le filet suspendu',d:'Les pommes de terre restent à l’air sous le plateau, à l’abri de la lumière.',u:()=>[UNITS.filet,...byPrefix('pdt_')],dir:[0,.2,1]},
-  {t:'L’étagère de pousses',d:'Douze petits pots en terre cuite : menthe, basilic, succulentes et ciboulette.',u:()=>[UNITS.etagere,...byPrefix('pot_')],dir:[-.6,.15,1]},
-  {t:'Démonter, remonter',d:'Chaque pièce se démonte et se remonte. Touche-les, ou utilise le curseur Éclater.',u:()=>state.units,dir:[.7,.5,1],act:()=>setExplode(1)},
-];
 function focusOn(units,dir){
   const b=new THREE.Box3(); units.forEach(u=>b.union(u.box0)); const s=b.getSize(new THREE.Vector3()), c=b.getCenter(new THREE.Vector3());
   const fd=THREE.MathUtils.clamp(fitDist(s,1.0)*(units.length>20?1:1.35),4.5,controls.maxDistance);
   const e=1+.7*state.Gt; flyTo(c,new THREE.Vector3(...dir).normalize().multiplyScalar(fd*e),1.8);
 }
 function stepTo(i){
-  tour.i=Math.max(0,Math.min(STEPS.length-1,i)); const s=STEPS[tour.i];
+  const STEPS=D.steps; tour.i=Math.max(0,Math.min(STEPS.length-1,i)); const s=STEPS[tour.i];
   // remise à zéro
   state.units.forEach(u=>{u.st=0;u.ft=0;}); setExplode(0); select(null);
   s.act&&s.act();
@@ -648,7 +900,7 @@ function stepTo(i){
 function startTour(){ tour.on=true; clearTimeout(hintTimer); $("#hint").classList.remove("show"); $('#info').classList.remove('show'); $('#tour').classList.add('show'); $('#bTour').classList.add('on'); stepTo(0); }
 function endTour(){ tour.on=false; $('#tour').classList.remove('show'); $('#bTour').classList.remove('on'); state.units.forEach(u=>{u.st=0;u.ft=0;}); setExplode(0); flyTo(homeTarget,homeDir.clone().multiplyScalar(homeDist),1.6); }
 $('#bTour').onclick=()=>tour.on?endTour():startTour();
-$('#tourX').onclick=endTour; $('#tPrev').onclick=()=>stepTo(tour.i-1); $('#tNext').onclick=()=>tour.i===STEPS.length-1?endTour():stepTo(tour.i+1);
+$('#tourX').onclick=endTour; $('#tPrev').onclick=()=>stepTo(tour.i-1); $('#tNext').onclick=()=>tour.i===D.steps.length-1?endTour():stepTo(tour.i+1);
 
 /* ---------- réalité augmentée ---------- */
 const xr={session:null,hit:null,placed:false};
@@ -695,7 +947,7 @@ function openQuickLook(url){
   document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1500);
 }
 function sceneViewer(){
-  const file=new URL('./tablicool_ar.glb',location.href).href;
+  const file=new URL(D.ar,location.href).href;
   const fb=encodeURIComponent(location.href);
   location.href='intent://arvr.google.com/scene-viewer/1.0?file='+encodeURIComponent(file)+'&mode=ar_preferred&title=TabliCool&resizable=false#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url='+encodeURIComponent('https://arvr.google.com/scene-viewer/1.0?file='+file+'&mode=ar_preferred')+';end;';
 }
@@ -719,6 +971,38 @@ $('#bAR').onclick=async()=>{
   }catch(e){ console.error(e); b.textContent=old; b.disabled=false; arHelp('Réalité augmentée','Impossible de lancer l’AR : '+(e&&e.message?e.message:e)+'. Sur Android, utilise Chrome avec les services Google Play pour la RA installés.'); }
 };
 
+/* ---------- changer de design ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let switching=false;
+function clearDesign(){
+  setHighlight(state.sel,false); state.sel=null; $('#info').classList.remove('show');
+  for(const k of Object.keys(UNITS)) delete UNITS[k];
+  pickables.length=0; for(const k of Object.keys(dimInfo)) delete dimInfo[k];
+  state.units=[]; state.G=state.Gt=state.Gprev=0; state.auto=false; state.mode='explore'; rng.value=0;
+  document.querySelectorAll('#mode button').forEach(x=>x.classList.toggle('on',x.dataset.m==='explore'));
+  root.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); root.clear();
+  if(usdzUrl){ URL.revokeObjectURL(usdzUrl); } usdzUrl=null; usdzBusy=null;
+  updateState();
+}
+async function switchDesign(n){
+  if(switching||!ready||D.n===n) return; switching=true;
+  document.querySelectorAll('#designs button').forEach(b=>b.classList.toggle('on',+b.dataset.d===n));
+  if(tour.on){ tour.on=false; $('#tour').classList.remove('show'); $('#bTour').classList.remove('on'); }
+  clearTimeout(hintTimer); $('#hint').classList.remove('show');
+  wcHold(); $('#veil').classList.add('show'); await sleep(480);
+  try{
+    const g=await loadGLB(DESIGNS[n].file);
+    clearDesign(); D=DESIGNS[n]; build(g.scene); fillSheet();
+    document.title=D.title; $('.brand small').textContent=D.brand;
+  }catch(e){ console.error(e); hint('Chargement impossible. Réessaie dans un instant.'); document.querySelectorAll('#designs button').forEach(b=>b.classList.toggle('on',+b.dataset.d===D.n)); }
+  fly=null; controls.enabled=true; controls.update(); resize();
+  await sleep(120); $('#veil').classList.remove('show'); wcStart();
+  flyTo(homeTarget,homeDir.clone().multiplyScalar(homeDist),2.4,()=>hint(D.hint,5200));
+  if(isIOS) setTimeout(()=>prepareUSDZ().catch(e=>console.warn('USDZ',e)),3500);
+  switching=false;
+}
+document.querySelectorAll('#designs button').forEach(b=>b.onclick=()=>switchDesign(+b.dataset.d));
+
 /* ---------- boucle ---------- */
 let lastT=performance.now(), elapsed=0; const tmp=new THREE.Vector3();
 function frame(time,xrFrame){
@@ -729,8 +1013,8 @@ function frame(time,xrFrame){
     if(r.length){ const pose=r[0].getPose(renderer.xr.getReferenceSpace()); reticle.visible=true; reticle.matrix.fromArray(pose.transform.matrix); } else reticle.visible=false;
   }
   if(!inXR){
-    if(ready&&state.intro){ const a=t*0.12,r=homeDist*1.75;
-      camera.position.set(homeTarget.x+Math.sin(a-.4)*r*.55,homeTarget.y+homeDist*.7,homeTarget.z+Math.cos(a-.4)*r); camera.lookAt(homeTarget); }
+    if(ready&&state.intro){ const a=t*0.12,r=homeDist*1.55;
+      camera.position.set(homeTarget.x+Math.sin(a-.4)*r*.55,homeTarget.y+homeDist*.6,homeTarget.z+Math.cos(a-.4)*r); camera.lookAt(homeTarget.x,homeTarget.y+homeDist*.05,homeTarget.z); }
     if(fly){ fly.t+=dt/fly.dur; const k=fly.t>=1?1:(fly.t<.5?4*fly.t**3:1-Math.pow(-2*fly.t+2,3)/2);
       camera.position.lerpVectors(fly.from,fly.to,k); controls.target.lerpVectors(fly.fromT,fly.toT,k); camera.lookAt(controls.target);
       if(fly.t>=1){ const d=fly.done; fly=null; controls.enabled=true; controls.update(); d&&d(); } }
@@ -752,11 +1036,14 @@ function frame(time,xrFrame){
   for(const m of pickables){ const s=m.userData.sway; if(s===undefined) continue; const r=m.userData.baseRot;
     m.rotation.x=r.x+Math.sin(t*1.1+s)*0.022; m.rotation.z=r.z+Math.cos(t*0.9+s*1.3)*0.022; }
   if(!inXR) updateCotes();
-  renderer.render(scene,camera);
+  const wa=inXR?0:wcAmount();
+  if(wa>.002){ renderer.setRenderTarget(wcRT); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(null);
+    wcMat.uniforms.uAmt.value=wa; renderer.render(wcScene,wcCam); }
+  else renderer.render(scene,camera);
 }
 resize();
 renderer.setAnimationLoop(frame);
-window.__tc={state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour};
+window.__tc={state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
 </script>
 </body>
 </html>
