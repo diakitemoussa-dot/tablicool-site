@@ -577,6 +577,7 @@ $('#bReset').onclick=()=>{ if(tour.on) endTour(); flyTo(homeTarget,homeDir.clone
 
 $('#enter').onclick=()=>{
   if(!ready) return;
+  if(isIOS) setTimeout(()=>prepareUSDZ().catch(e=>console.warn('USDZ',e)),3500);
   $('#intro').classList.add('out'); document.body.classList.add('live'); state.intro=false;
   flyTo(homeTarget,homeDir.clone().multiplyScalar(homeDist),3.0,()=>{ hint(isTouch?'Glisse pour tourner · pince pour zoomer · touche une pièce':'Glisse pour tourner · molette pour zoomer · clique une pièce',6500); });
 };
@@ -655,14 +656,6 @@ const reticle=new THREE.Mesh(new THREE.RingGeometry(.1,.14,40).rotateX(-Math.PI/
 reticle.matrixAutoUpdate=false; reticle.visible=false; scene.add(reticle);
 function arHelp(title,txt){ $('#arT').textContent=title; $('#arP').textContent=txt; $('#arhelp').classList.add('show'); }
 $('#arOk').onclick=()=>$('#arhelp').classList.remove('show');
-$('#bAR').onclick=async()=>{
-  try{
-    if(isIOS) return await quickLook();
-    if(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)) return await startXR();
-    if(isAndroid && location.protocol==='https:') return sceneViewer();
-    arHelp('Réalité augmentée','Ouvre cette page sur un téléphone ou une tablette : Chrome sur Android, Safari sur iPhone et iPad. Le TabliCool se posera sur ton sol, à taille réelle.');
-  }catch(e){ console.error(e); arHelp('Réalité augmentée','Impossible de lancer l’AR sur cet appareil. Essaie avec Chrome sur Android ou Safari sur iPhone.'); }
-};
 async function startXR(){
   const session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','local-floor'],domOverlay:{root:$('#arui')}});
   xr.session=session; xr.placed=false; xr.hit=null;
@@ -683,23 +676,48 @@ $('#arReplace').onclick=()=>{ xr.placed=false; world.visible=false; $('#arMsg').
 $('#arExplode').onclick=()=>setExplode(state.Gt>.5?0:1);
 $('#arExit').onclick=()=>xr.session&&xr.session.end();
 
-async function quickLook(){
-  const b=$('#bAR'); const old=b.textContent; b.textContent='Préparation…'; b.disabled=true;
-  try{
-    setHighlight(state.sel,false); state.sel&&(state.sel=null,renderInfo());
+let usdzUrl=null, usdzBusy=null;
+function prepareUSDZ(){
+  if(usdzUrl) return Promise.resolve(usdzUrl); if(usdzBusy) return usdzBusy;
+  usdzBusy=(async()=>{
     const {USDZExporter}=await import('three/addons/USDZExporter.js');
-    const g=new THREE.Group(); const c=root.clone(true); g.add(c); g.scale.setScalar(REAL); const sc=new THREE.Scene(); sc.add(g);
-    const buf=await new USDZExporter().parseAsync(sc,{quickLookCompatible:true,ar:{anchoring:{type:'plane'},planeAnchoring:{alignment:'horizontal'}}});
-    const url=URL.createObjectURL(new Blob([buf],{type:'model/vnd.usdz+zip'}));
-    const a=document.createElement('a'); a.rel='ar'; a.href=url; a.download='TabliCool.usdz'; a.appendChild(document.createElement('img')); a.style.display='none';
-    document.body.appendChild(a); a.click(); setTimeout(()=>{a.remove();},1000);
-  } finally { b.textContent=old; b.disabled=false; }
+    // les userData des pièces se référencent entre eux : on les vide le temps de la copie
+    const saved=pickables.map(m=>[m,m.userData]); pickables.forEach(m=>{m.userData={};});
+    let c; try{ c=root.clone(true); } finally{ saved.forEach(([m,u])=>{m.userData=u;}); }
+    const g=new THREE.Group(); g.add(c); g.scale.setScalar(REAL); const sc=new THREE.Scene(); sc.add(g);
+    const buf=await new USDZExporter().parseAsync(sc,{quickLookCompatible:true,maxTextureSize:512,ar:{anchoring:{type:'plane'},planeAnchoring:{alignment:'horizontal'}}});
+    usdzUrl=URL.createObjectURL(new Blob([buf],{type:'model/vnd.usdz+zip'})); return usdzUrl;
+  })().catch(e=>{usdzBusy=null;throw e;});
+  return usdzBusy;
+}
+function openQuickLook(url){
+  const a=document.createElement('a'); a.rel='ar'; a.href=url; a.download='TabliCool.usdz'; a.appendChild(document.createElement('img')); a.style.display='none';
+  document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),1500);
 }
 function sceneViewer(){
-  const file=new URL('./tablicool.glb',location.href).href;
-  const intent='intent://arvr.google.com/scene-viewer/1.0?file='+encodeURIComponent(file)+'&mode=ar_preferred&title=TabliCool&resizable=true#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url='+encodeURIComponent(location.href)+';end;';
-  location.href=intent;
+  const file=new URL('./tablicool_ar.glb',location.href).href;
+  const fb=encodeURIComponent(location.href);
+  location.href='intent://arvr.google.com/scene-viewer/1.0?file='+encodeURIComponent(file)+'&mode=ar_preferred&title=TabliCool&resizable=false#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url='+encodeURIComponent('https://arvr.google.com/scene-viewer/1.0?file='+file+'&mode=ar_preferred')+';end;';
 }
+$('#bAR').onclick=async()=>{
+  const b=$('#bAR'); const old=b.textContent;
+  try{
+    if(isIOS){
+      if(usdzUrl) return openQuickLook(usdzUrl);
+      b.textContent='Préparation…'; b.disabled=true;
+      try{ await prepareUSDZ(); } finally{ b.textContent=old; b.disabled=false; }
+      arHelp('Prêt pour la réalité augmentée','Le modèle est prêt. Touche le bouton ci-dessous pour l’ouvrir dans la visionneuse AR d’Apple.');
+      const ok=$('#arOk'); ok.textContent='Ouvrir en AR'; ok.onclick=()=>{ $('#arhelp').classList.remove('show'); ok.textContent='Compris'; ok.onclick=()=>$('#arhelp').classList.remove('show'); openQuickLook(usdzUrl); };
+      return;
+    }
+    if(isAndroid){
+      let xrOK=false; try{ xrOK=!!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); }catch(e){}
+      if(xrOK){ try{ return await startXR(); }catch(e){ console.warn('WebXR indisponible, repli Scene Viewer',e); } }
+      return sceneViewer();
+    }
+    arHelp('Réalité augmentée','Ouvre cette page sur un téléphone ou une tablette : Chrome sur Android, Safari sur iPhone et iPad. Le TabliCool se posera sur ton sol, à taille réelle.');
+  }catch(e){ console.error(e); b.textContent=old; b.disabled=false; arHelp('Réalité augmentée','Impossible de lancer l’AR : '+(e&&e.message?e.message:e)+'. Sur Android, utilise Chrome avec les services Google Play pour la RA installés.'); }
+};
 
 /* ---------- boucle ---------- */
 let lastT=performance.now(), elapsed=0; const tmp=new THREE.Vector3();
