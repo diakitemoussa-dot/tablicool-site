@@ -125,6 +125,7 @@ body.inxr #arui{display:block}
 #arui .msg{padding:10px 18px;font-size:14px;text-align:center}
 #arui .bar{position:absolute;left:0;right:0;bottom:calc(22px + var(--safe-b));display:flex;justify-content:center;gap:10px}
 #arui .btn{pointer-events:auto;background:rgba(36,26,41,.78)}
+#xr8c{position:fixed;inset:0;width:100%;height:100%;z-index:30;touch-action:none}
 #arhelp{position:fixed;inset:0;z-index:26;display:grid;place-items:center;padding:20px;background:rgba(36,26,41,.75);backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 #arhelp.show{opacity:1;visibility:visible}
 #arhelp .panel{max-width:420px;padding:26px;border-radius:22px;text-align:center;background:linear-gradient(160deg,rgba(85,65,93,.98),rgba(45,33,52,.99));border:1px solid var(--line)}
@@ -258,7 +259,7 @@ body.inxr #arui{display:block}
 
 <div id="arui">
   <div class="top"><div class="msg glass" id="arMsg">Bouge ton téléphone, puis touche le sol pour placer le TabliCool.</div></div>
-  <div class="bar"><button class="btn" id="arReplace">Replacer</button><button class="btn" id="arExplode">Éclater</button><button class="btn gold" id="arExit">Quitter l’AR</button></div>
+  <div class="bar"><button class="btn" id="arReplace">Replacer</button><button class="btn" id="arPlay">Jouer l’animation</button><button class="btn" id="arExplode">Éclater</button><button class="btn gold" id="arExit">Quitter l’AR</button></div>
 </div>
 
 <script type="importmap">
@@ -651,7 +652,7 @@ const DESIGNS={
      mats:['Noyer','Bois clair','Terre cuite','Laiton','Acier','Fibre naturelle'],
      discover:['Trois tiroirs de chaque côté, sur glissières.','Un couvercle en terre cuite qui coulisse sur ses rails : on ne le soulève jamais, il ne se casse pas.','Deux bacs de terre cuite avec menthe et basilic, et douze petits pots sur l’étagère.','Un filet suspendu pour garder les pommes de terre à l’air.','Une potence avec crochets.'],
      note:'Maquette 3D. Les dimensions sont données à l’échelle réelle estimée. Les performances de conservation restent à tester.'},
-  2:{n:2,file:'./tablicool2.glb',ar:'./tablicool2.glb',scale:3.3,zoom:.72,classify:classify2,steps:STEPS2,brand:'Version cannage',title:'TabliCool · Version cannage',
+  2:{n:2,file:'./tablicool2.glb',ar:'./tablicool2_ar.glb',scale:3.3,zoom:.72,classify:classify2,steps:STEPS2,brand:'Version cannage',title:'TabliCool · Version cannage',
      body:/^(plateau|bac|canne_|cadre|lattes|pied_|trav_|boulons|couv_)/,nodeNames:true,
      hint:'Touche un couvercle pour le soulever, ou un panneau pour le détacher.',
      kpis:m=>[[m.L,'cm · longueur'],[m.P,'cm · profondeur'],[m.H,'cm · hauteur du plateau'],[m.n,'pièces à démonter']],
@@ -675,13 +676,14 @@ loadGLB('./tablicool.glb',e=>{ const p=e.total?Math.round(e.loaded/e.total*100):
   .catch(err=>{ $('#loadTxt').textContent='Erreur de chargement'; console.error(err); });
 
 function build(model){
+  if(D.n===1){ const rm=[]; model.traverse(o=>{ if(o.name==='rail-couvert') rm.push(o); }); rm.forEach(o=>o.parent.remove(o)); }
   const meshes=[]; model.traverse(o=>{ if(o.isMesh) meshes.push(o); });
   model.scale.setScalar(D.scale);
   model.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(model), c=box.getCenter(new THREE.Vector3());
   model.position.set(-c.x,-box.min.y,-c.z); root.add(model); model.updateMatrixWorld(true);
   if(D.decor) meshes.push(...D.decor(meshes));
-  for(const m of meshes){ const nm=(D.nodeNames&&m.parent&&m.parent.type==='Group'&&m.parent!==model&&m.parent.name)?m.parent.name:m.name; D.classify(nm).meshes.push(m); }
+  for(const m of meshes){ const nm=(D.nodeNames&&m.parent&&m.parent.type==='Group'&&m.parent!==model&&m.parent.name)?m.parent.name:m.name; m.userData.src=nm; D.classify(nm).meshes.push(m); }
   const ids=Object.keys(UNITS);
   for(const id of ids){ UNITS[id].group=new THREE.Group(); UNITS[id].group.name=id; }
   for(const id of ids){ const u=UNITS[id]; (u.parent?UNITS[u.parent].group:root).add(u.group); }
@@ -829,7 +831,7 @@ $('#bReset').onclick=()=>{ if(tour.on) endTour(); flyTo(homeTarget,homeDir.clone
 
 $('#enter').onclick=()=>{
   if(!ready) return;
-  if(isIOS) setTimeout(()=>prepareUSDZ().catch(e=>console.warn('USDZ',e)),3500);
+  if(isIOS){ loadXR8().catch(e=>console.warn('8th Wall',e)); setTimeout(()=>prepareUSDZ().catch(e=>console.warn('USDZ',e)),6000); }
   wcStart();
   $('#intro').classList.add('out'); document.body.classList.add('live'); state.intro=false;
   flyTo(homeTarget,homeDir.clone().multiplyScalar(homeDist),3.0,()=>{ hint(isTouch?'Glisse pour tourner · pince pour zoomer · touche une pièce':'Glisse pour tourner · molette pour zoomer · clique une pièce',6500); });
@@ -902,6 +904,38 @@ function endTour(){ tour.on=false; $('#tour').classList.remove('show'); $('#bTou
 $('#bTour').onclick=()=>tour.on?endTour():startTour();
 $('#tourX').onclick=endTour; $('#tPrev').onclick=()=>stepTo(tour.i-1); $('#tNext').onclick=()=>tour.i===D.steps.length-1?endTour():stepTo(tour.i+1);
 
+/* ---------- animation AR : le couvercle coulisse, puis tout s’éclate ---------- */
+const AN={slide:1.4,boomAt:1.9,boom:3.2}; AN.end=AN.boomAt+AN.boom+.3;
+const clamp01=x=>Math.min(1,Math.max(0,x));
+let arAnim=null; const tmpP=new THREE.Vector3();
+function poseAt(u,t,out){
+  const s=u.kind==='lid'?smooth(clamp01(t/AN.slide)):0;
+  const e=smooth(clamp01((clamp01((t-AN.boomAt)/AN.boom)-u.delay)/.5)), sv=u.slideVec||[0,0,0];
+  return out.set(u.vec[0]*e+sv[0]*s,u.vec[1]*e+sv[1]*s,u.vec[2]*e+sv[2]*s);
+}
+function animKeys(){ const fps=24,n=Math.ceil(AN.end*fps)+1; const times=[]; for(let i=0;i<n;i++) times.push(Math.min(i/fps,AN.end)); return times; }
+function buildAnimClip(){
+  const times=animKeys(), tracks=[], p=new THREE.Vector3();
+  for(const u of state.units){ const vals=[]; let mx=0;
+    for(const t of times){ poseAt(u,t,p); vals.push(p.x,p.y,p.z); mx=Math.max(mx,Math.abs(p.x),Math.abs(p.y),Math.abs(p.z)); }
+    if(mx>1e-6) tracks.push(new THREE.VectorKeyframeTrack(u.group.name+'.position',times,vals)); }
+  return new THREE.AnimationClip('Demonter',AN.end,tracks);
+}
+// données pour écrire l'animation dans les fichiers .glb AR (positions en unités du glb)
+function animDump(){
+  const times=animKeys(), p=new THREE.Vector3(), k=1/D.scale, units=[];
+  for(const u of state.units){ const pos=[]; let mx=0;
+    for(const t of times){ poseAt(u,t,p); pos.push(p.x*k,p.y*k,p.z*k); mx=Math.max(mx,Math.abs(p.x),Math.abs(p.y),Math.abs(p.z)); }
+    if(mx>1e-6) units.push({id:u.id,nodes:[...new Set(u.meshes.map(m=>m.userData.src).filter(Boolean))],pos}); }
+  return {times,units};
+}
+function playAR(){
+  state.units.forEach(u=>{u.st=0;u.ft=0;u.s=0;u.f=0;}); state.G=state.Gt=state.Gprev=0; state.auto=false; rng.value=0; updateState();
+  arAnim={t:0}; $('#arPlay').textContent='Rejouer l’animation';
+}
+$('#arPlay').addEventListener('beforexrselect',e=>e.preventDefault());
+$('#arPlay').onclick=playAR;
+
 /* ---------- réalité augmentée ---------- */
 const xr={session:null,hit:null,placed:false};
 const reticle=new THREE.Mesh(new THREE.RingGeometry(.1,.14,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xF9D58B}));
@@ -919,14 +953,73 @@ async function startXR(){
   session.addEventListener('select',()=>{ if(!xr.placed&&reticle.visible){
       world.position.setFromMatrixPosition(reticle.matrix); world.scale.setScalar(REAL);
       const cp=new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld); world.rotation.y=Math.atan2(cp.x-world.position.x,cp.z-world.position.z);
-      world.visible=true; xr.placed=true; reticle.visible=false; $('#arMsg').textContent='Tourne autour de la table. Touche « Éclater » pour la démonter.'; } });
-  session.addEventListener('end',()=>{ xr.session=null; xr.hit=null; renderer.xr.enabled=false; world.visible=true; world.scale.setScalar(1); world.position.set(0,0,0); world.rotation.set(0,0,0);
+      world.visible=true; xr.placed=true; reticle.visible=false; $('#arMsg').textContent='Touche « Jouer l’animation » : le couvercle coulisse, puis tout s’éclate.'; } });
+  session.addEventListener('end',()=>{ arAnim=null; xr.session=null; xr.hit=null; renderer.xr.enabled=false; world.visible=true; world.scale.setScalar(1); world.position.set(0,0,0); world.rotation.set(0,0,0);
     reticle.visible=false; scene.environmentIntensity=.55; document.body.classList.remove('inxr'); $('#stage').style.visibility='visible'; resize(); });
 }
-for(const id of ['arReplace','arExplode','arExit']){ $('#'+id).addEventListener('beforexrselect',e=>e.preventDefault()); }
-$('#arReplace').onclick=()=>{ xr.placed=false; world.visible=false; $('#arMsg').textContent='Touche le sol pour placer le TabliCool.'; };
+for(const id of ['arReplace','arExplode','arExit','arPlay']){ $('#'+id).addEventListener('beforexrselect',e=>e.preventDefault()); }
+$('#arReplace').onclick=()=>{ xr.placed=false; if(xr8) xr8.placed=false; world.visible=false; $('#arMsg').textContent='Touche le sol pour placer le TabliCool.'; };
 $('#arExplode').onclick=()=>setExplode(state.Gt>.5?0:1);
-$('#arExit').onclick=()=>xr.session&&xr.session.end();
+$('#arExit').onclick=()=>{ if(xr.session) xr.session.end(); else if(xr8) stopXR8(); };
+
+/* ---------- iOS : réalité augmentée dans la page avec le moteur 8th Wall ---------- */
+let xr8=null, xr8Loading=null;
+const XR8_SRC='https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
+function loadXR8(){
+  if(window.XR8) return Promise.resolve(window.XR8); if(xr8Loading) return xr8Loading;
+  xr8Loading=new Promise((res,rej)=>{
+    const to=setTimeout(()=>rej(new Error('Moteur AR trop lent à charger')),25000);
+    window.addEventListener('xrloaded',()=>{clearTimeout(to);res(window.XR8);},{once:true});
+    const sc=document.createElement('script'); sc.src=XR8_SRC; sc.async=true; sc.crossOrigin='anonymous'; sc.dataset.preloadChunks='slam';
+    sc.onerror=()=>{clearTimeout(to);rej(new Error('Moteur AR indisponible'));}; document.head.appendChild(sc);
+  }); xr8Loading.catch(()=>{xr8Loading=null;}); return xr8Loading;
+}
+const CAM_H=1.3; // hauteur du téléphone au départ (m) : le sol est à y = 0
+async function startXR8(){
+  const XR8=await loadXR8();
+  const cv=document.createElement('canvas'); cv.id='xr8c'; document.body.appendChild(cv);
+  const st={cv,placed:false,ren:null,scene:null,cam:null}; xr8=st;
+  const mod={name:'tabli-three',
+    onStart:({GLctx,canvasWidth,canvasHeight})=>{
+      const r=new THREE.WebGLRenderer({canvas:cv,context:GLctx,alpha:true,antialias:true});
+      r.autoClear=false; r.setSize(canvasWidth,canvasHeight,false); r.outputColorSpace=THREE.SRGBColorSpace;
+      r.toneMapping=THREE.ACESFilmicToneMapping; r.toneMappingExposure=1.05; r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFShadowMap;
+      const sc=new THREE.Scene(); const pm=new THREE.PMREMGenerator(r);
+      sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture; sc.environmentIntensity=.8; pm.dispose();
+      const cam=new THREE.PerspectiveCamera(60,canvasWidth/canvasHeight,.02,100); cam.position.set(0,CAM_H,0); sc.add(cam);
+      Object.assign(st,{ren:r,scene:sc,cam});
+      XR8.XrController.updateCameraProjectionMatrix({origin:cam.position,facing:cam.quaternion});
+      world.visible=false; sc.add(world); // `world` quitte la scène du site le temps de l'AR
+    },
+    onUpdate:({processCpuResult})=>{ const rs=processCpuResult&&processCpuResult.reality; if(!rs||!st.cam) return;
+      const {rotation,position,intrinsics}=rs; st.cam.setRotationFromQuaternion(rotation); st.cam.position.set(position.x,position.y,position.z);
+      st.cam.projectionMatrix.fromArray(intrinsics); st.cam.projectionMatrixInverse.copy(st.cam.projectionMatrix).invert(); },
+    onCanvasSizeChange:({canvasWidth,canvasHeight})=>{ if(st.ren) st.ren.setSize(canvasWidth,canvasHeight,false); },
+    onRender:()=>{ if(!st.ren) return; st.ren.clearDepth(); st.ren.render(st.scene,st.cam); },
+    onException:e=>{ console.error('8th Wall',e); if(xr8===st){ stopXR8(); arHelp('Réalité augmentée','Impossible de lancer l’AR : '+(e&&e.message?e.message:e)); } },
+  };
+  XR8.XrController.configure({disableWorldTracking:false,scale:'absolute'});
+  XR8.clearCameraPipelineModules();
+  XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),mod,XR8.XrController.pipelineModule(),...(XR8.XrPermissions?[XR8.XrPermissions.pipelineModule()]:[])]);
+  world.visible=false; document.body.classList.add('inxr'); $('#stage').style.visibility='hidden'; select(null);
+  $('#arMsg').textContent='Bouge ton téléphone, puis touche le sol pour placer le TabliCool.';
+  cv.addEventListener('pointerup',e=>{ if(st.placed||!st.cam) return;
+    const b=cv.getBoundingClientRect(), ray=new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height*2-1)),st.cam);
+    let hit=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
+    if(!hit||hit.distanceTo(st.cam.position)>6){ const d=new THREE.Vector3(); st.cam.getWorldDirection(d); d.y=0; if(d.lengthSq()<1e-6) d.set(0,0,-1); hit=st.cam.position.clone().addScaledVector(d.normalize(),1.6); hit.y=0; }
+    world.position.copy(hit); world.scale.setScalar(REAL);
+    world.rotation.y=Math.atan2(st.cam.position.x-hit.x,st.cam.position.z-hit.z);
+    world.visible=true; st.placed=true; $('#arMsg').textContent='Touche « Jouer l’animation » : le couvercle coulisse, puis tout s’éclate.'; });
+  XR8.run({canvas:cv});
+}
+function stopXR8(){
+  const st=xr8; if(!st) return; xr8=null; arAnim=null;
+  try{ window.XR8.stop(); window.XR8.clearCameraPipelineModules(); }catch(e){ console.warn(e); }
+  scene.add(world); world.visible=true; world.scale.setScalar(1); world.position.set(0,0,0); world.rotation.set(0,0,0);
+  if(st.ren) st.ren.dispose(); st.cv.remove();
+  document.body.classList.remove('inxr'); $('#stage').style.visibility='visible'; resize();
+}
 
 let usdzUrl=null, usdzBusy=null;
 function prepareUSDZ(){
@@ -936,8 +1029,8 @@ function prepareUSDZ(){
     // les userData des pièces se référencent entre eux : on les vide le temps de la copie
     const saved=pickables.map(m=>[m,m.userData]); pickables.forEach(m=>{m.userData={};});
     let c; try{ c=root.clone(true); } finally{ saved.forEach(([m,u])=>{m.userData=u;}); }
-    const g=new THREE.Group(); g.add(c); g.scale.setScalar(REAL); const sc=new THREE.Scene(); sc.add(g);
-    const buf=await new USDZExporter().parseAsync(sc,{quickLookCompatible:true,maxTextureSize:512,ar:{anchoring:{type:'plane'},planeAnchoring:{alignment:'horizontal'}}});
+    const g=new THREE.Group(); g.add(c); g.scale.setScalar(REAL); const sc=new THREE.Scene(); sc.add(g); const clip=buildAnimClip();
+    const buf=await new USDZExporter().parseAsync(sc,{quickLookCompatible:true,maxTextureSize:512,animations:[clip],animationFrameRate:24,ar:{anchoring:{type:'plane'},planeAnchoring:{alignment:'horizontal'}}});
     usdzUrl=URL.createObjectURL(new Blob([buf],{type:'model/vnd.usdz+zip'})); return usdzUrl;
   })().catch(e=>{usdzBusy=null;throw e;});
   return usdzBusy;
@@ -955,6 +1048,20 @@ $('#bAR').onclick=async()=>{
   const b=$('#bAR'); const old=b.textContent;
   try{
     if(isIOS){
+      // 1) moteur 8th Wall dans la page (bouton « Jouer l’animation »), 2) repli : visionneuse Apple
+      const viaQL=()=>{ if(usdzUrl) return openQuickLook(usdzUrl); return null; };
+      if(window.XR8){ try{ return await startXR8(); }catch(e){ console.warn('8th Wall indisponible, repli Quick Look',e); stopXR8(); } }
+      else{
+        b.textContent='Préparation…'; b.disabled=true; let ok8=false;
+        try{ await loadXR8(); ok8=true; }catch(e){ console.warn('8th Wall',e); } finally{ b.textContent=old; b.disabled=false; }
+        if(ok8){
+          arHelp('Prêt pour la réalité augmentée','Le moteur AR est prêt. Touche le bouton ci-dessous, autorise la caméra, puis pose le TabliCool sur le sol.');
+          const ok=$('#arOk'); ok.textContent='Lancer l’AR';
+          ok.onclick=async()=>{ $('#arhelp').classList.remove('show'); ok.textContent='Compris'; ok.onclick=()=>$('#arhelp').classList.remove('show');
+            try{ await startXR8(); }catch(e){ console.warn(e); stopXR8(); arHelp('Réalité augmentée','Impossible de lancer l’AR : '+(e&&e.message?e.message:e)); } };
+          return;
+        }
+      }
       if(usdzUrl) return openQuickLook(usdzUrl);
       b.textContent='Préparation…'; b.disabled=true;
       try{ await prepareUSDZ(); } finally{ b.textContent=old; b.disabled=false; }
@@ -998,7 +1105,7 @@ async function switchDesign(n){
   fly=null; controls.enabled=true; controls.update(); resize();
   await sleep(120); $('#veil').classList.remove('show'); wcStart();
   flyTo(homeTarget,homeDir.clone().multiplyScalar(homeDist),2.4,()=>hint(D.hint,5200));
-  if(isIOS) setTimeout(()=>prepareUSDZ().catch(e=>console.warn('USDZ',e)),3500);
+  if(isIOS){ loadXR8().catch(e=>console.warn('8th Wall',e)); setTimeout(()=>prepareUSDZ().catch(e=>console.warn('USDZ',e)),6000); }
   switching=false;
 }
 document.querySelectorAll('#designs button').forEach(b=>b.onclick=()=>switchDesign(+b.dataset.d));
@@ -1007,7 +1114,7 @@ document.querySelectorAll('#designs button').forEach(b=>b.onclick=()=>switchDesi
 let lastT=performance.now(), elapsed=0; const tmp=new THREE.Vector3();
 function frame(time,xrFrame){
   const now=performance.now(); const dt=Math.min((now-lastT)/1000,.05); lastT=now; elapsed+=dt; const t=elapsed;
-  const inXR=renderer.xr.isPresenting;
+  const inXR=renderer.xr.isPresenting||!!xr8;
   if(inXR&&xrFrame&&xr.hit&&!xr.placed){
     const r=xrFrame.getHitTestResults(xr.hit);
     if(r.length){ const pose=r[0].getPose(renderer.xr.getReferenceSpace()); reticle.visible=true; reticle.matrix.fromArray(pose.transform.matrix); } else reticle.visible=false;
@@ -1027,7 +1134,9 @@ function frame(time,xrFrame){
   }
   state.Gprev=state.G;
   const maxDelay=.5;
+  if(arAnim){ arAnim.t+=dt; if(arAnim.t>=AN.end){ arAnim=null; state.units.forEach(u=>{ if(u.kind==='lid'){u.st=1;u.s=1;} }); state.G=state.Gt=state.Gprev=1; rng.value=100; updateState(); } }
   for(const u of state.units){
+    if(arAnim){ u.group.position.copy(poseAt(u,arAnim.t,tmpP)); continue; }
     u.f+=(u.ft-u.f)*Math.min(1,dt*4.5); u.s+=(u.st-u.s)*Math.min(1,dt*5.5);
     const local=Math.min(1,Math.max(0,(state.G-u.delay)/(1-maxDelay)));
     const e=Math.max(smooth(local),smooth(Math.min(1,u.f))), sv=u.slideVec||[0,0,0];
@@ -1036,6 +1145,7 @@ function frame(time,xrFrame){
   for(const m of pickables){ const s=m.userData.sway; if(s===undefined) continue; const r=m.userData.baseRot;
     m.rotation.x=r.x+Math.sin(t*1.1+s)*0.022; m.rotation.z=r.z+Math.cos(t*0.9+s*1.3)*0.022; }
   if(!inXR) updateCotes();
+  if(xr8) return;
   const wa=inXR?0:wcAmount();
   if(wa>.002){ renderer.setRenderTarget(wcRT); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(null);
     wcMat.uniforms.uAmt.value=wa; renderer.render(wcScene,wcCam); }
@@ -1043,7 +1153,7 @@ function frame(time,xrFrame){
 }
 resize();
 renderer.setAnimationLoop(frame);
-window.__tc={state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
+window.__tc={animDump,prepareUSDZ,loadXR8,playAR,state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
 </script>
 </body>
 </html>
