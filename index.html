@@ -121,10 +121,14 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 /* AR */
 #arui{position:fixed;inset:0;z-index:40;display:none;pointer-events:none}
 body.inxr #arui{display:block}
+body.inxr #hud,body.inxr #tip,body.inxr #cotes,body.inxr #state,body.inxr #intro,body.inxr #veil{display:none!important}
 #arui .top{position:absolute;left:0;right:0;top:calc(14px + var(--safe-t));display:flex;justify-content:center}
 #arui .msg{padding:10px 18px;font-size:14px;text-align:center}
-#arui .bar{position:absolute;left:0;right:0;bottom:calc(22px + var(--safe-b));display:flex;justify-content:center;gap:10px}
+#arui .bar{position:absolute;left:0;right:0;bottom:calc(22px + var(--safe-b));display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 10px}
+#arui .bar .btn{padding:11px 13px;font-size:13.5px}
+#arui .play{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(122px + var(--safe-b));pointer-events:auto;padding:14px 26px;font-size:16px}
 #arui .btn{pointer-events:auto;background:rgba(36,26,41,.78)}
+#arui .btn.gold{background:var(--jaune);color:var(--violet-night)}
 #xr8c{position:fixed;inset:0;width:100%;height:100%;z-index:30;touch-action:none}
 #arhelp{position:fixed;inset:0;z-index:26;display:grid;place-items:center;padding:20px;background:rgba(36,26,41,.75);backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 #arhelp.show{opacity:1;visibility:visible}
@@ -259,7 +263,8 @@ body.inxr #arui{display:block}
 
 <div id="arui">
   <div class="top"><div class="msg glass" id="arMsg">Bouge ton téléphone, puis touche le sol pour placer le TabliCool.</div></div>
-  <div class="bar"><button class="btn" id="arReplace">Replacer</button><button class="btn" id="arPlay">Jouer l’animation</button><button class="btn" id="arExplode">Éclater</button><button class="btn gold" id="arExit">Quitter l’AR</button></div>
+  <button class="btn gold play" id="arPlay">▶ Jouer l’animation</button>
+  <div class="bar"><button class="btn" id="arReplace">Replacer</button><button class="btn" id="arSmaller" aria-label="Plus petit">Taille −</button><button class="btn" id="arBigger" aria-label="Plus grand">Taille +</button><button class="btn" id="arExplode">Éclater</button><button class="btn gold" id="arExit">Quitter l’AR</button></div>
 </div>
 
 <script type="importmap">
@@ -625,8 +630,7 @@ function classify2(name){
 const STEPS1=[
   {t:'Le nouveau design',d:'Une table-frigo en noyer et en terre cuite. Elle rafraîchit sans électricité et reste vivante : herbes, petites pousses, légumes.',u:()=>state.units,dir:[.62,.42,1]},
   {t:'Les bacs vivants',d:'Deux compartiments en argile, de la terre, de la menthe et du basilic. L’argile poreuse est le cœur du refroidissement par évaporation.',u:()=>['bacs','terreau','menthe','basilic'].map(i=>UNITS[i]),dir:[-.4,.7,1]},
-  {t:'Un couvercle qui ne se soulève jamais',d:'Un couvercle en terre cuite est lourd et fragile : à force de le soulever et de le reposer, il tombe ou se casse. Ici, on le pousse. Il glisse et le coffre s’ouvre.',u:()=>['couv','coffre','rails'].map(i=>UNITS[i]),dir:[.5,.6,1],act:()=>{UNITS.couv.st=1;}},
-  {t:'Des rails pour le protéger',d:'Deux rails fixes guident le couvercle et le retiennent. Il ne peut ni se décaler, ni tomber, ni finir par terre. Une seule main suffit, et le geste est toujours le même.',u:()=>['couv','rails'].map(i=>UNITS[i]),dir:[.1,.9,1],act:()=>{UNITS.couv.st=1;}},
+  {t:'Un couvercle qui ne se soulève jamais',d:'Un couvercle en terre cuite est lourd et fragile : à force de le soulever et de le reposer, il tombe ou se casse. Ici, on le pousse. Il glisse et le coffre s’ouvre.',u:()=>['couv','coffre'].map(i=>UNITS[i]),dir:[.5,.6,1],act:()=>{UNITS.couv.st=1;}},
   {t:'Les tiroirs sur glissières',d:'Trois tiroirs de chaque côté, avec les objets du quotidien rangés à portée de main.',u:()=>byPrefix('tir_'),dir:[.2,.35,1],act:()=>byPrefix('tir_').forEach(u=>u.st=1)},
   {t:'Le filet suspendu',d:'Les pommes de terre restent à l’air sous le plateau, à l’abri de la lumière.',u:()=>[UNITS.filet,...byPrefix('pdt_')],dir:[0,.2,1]},
   {t:'L’étagère de pousses',d:'Douze petits pots en terre cuite : menthe, basilic, succulentes et ciboulette.',u:()=>[UNITS.etagere,...byPrefix('pot_')],dir:[-.6,.15,1]},
@@ -931,10 +935,14 @@ function animDump(){
 }
 function playAR(){
   state.units.forEach(u=>{u.st=0;u.ft=0;u.s=0;u.f=0;}); state.G=state.Gt=state.Gprev=0; state.auto=false; rng.value=0; updateState();
-  arAnim={t:0}; $('#arPlay').textContent='Rejouer l’animation';
+  arAnim={t:0}; $('#arPlay').textContent='↻ Rejouer l’animation';
 }
 $('#arPlay').addEventListener('beforexrselect',e=>e.preventDefault());
 $('#arPlay').onclick=playAR;
+let arK=1;
+function applyArScale(){ const placed=xr8?xr8.placed:xr.placed; if(placed||world.visible) world.scale.setScalar(REAL*arK); $('#arMsg').textContent='Taille : '+Math.round(arK*100)+' % (table de '+(1.81*arK).toFixed(2).replace('.',',')+' m)'; }
+$('#arSmaller').onclick=()=>{ arK=Math.max(.2,arK/1.15); applyArScale(); };
+$('#arBigger').onclick=()=>{ arK=Math.min(3,arK*1.15); applyArScale(); };
 
 /* ---------- réalité augmentée ---------- */
 const xr={session:null,hit:null,placed:false};
@@ -951,13 +959,13 @@ async function startXR(){
   $('#arMsg').textContent='Bouge ton téléphone, puis touche le sol pour placer le TabliCool.';
   select(null);
   session.addEventListener('select',()=>{ if(!xr.placed&&reticle.visible){
-      world.position.setFromMatrixPosition(reticle.matrix); world.scale.setScalar(REAL);
+      world.position.setFromMatrixPosition(reticle.matrix); world.scale.setScalar(REAL*arK);
       const cp=new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld); world.rotation.y=Math.atan2(cp.x-world.position.x,cp.z-world.position.z);
       world.visible=true; xr.placed=true; reticle.visible=false; $('#arMsg').textContent='Touche « Jouer l’animation » : le couvercle coulisse, puis tout s’éclate.'; } });
   session.addEventListener('end',()=>{ arAnim=null; xr.session=null; xr.hit=null; renderer.xr.enabled=false; world.visible=true; world.scale.setScalar(1); world.position.set(0,0,0); world.rotation.set(0,0,0);
     reticle.visible=false; scene.environmentIntensity=.55; document.body.classList.remove('inxr'); $('#stage').style.visibility='visible'; resize(); });
 }
-for(const id of ['arReplace','arExplode','arExit','arPlay']){ $('#'+id).addEventListener('beforexrselect',e=>e.preventDefault()); }
+for(const id of ['arReplace','arExplode','arExit','arPlay','arSmaller','arBigger']){ $('#'+id).addEventListener('beforexrselect',e=>e.preventDefault()); }
 $('#arReplace').onclick=()=>{ xr.placed=false; if(xr8) xr8.placed=false; world.visible=false; $('#arMsg').textContent='Touche le sol pour placer le TabliCool.'; };
 $('#arExplode').onclick=()=>setExplode(state.Gt>.5?0:1);
 $('#arExit').onclick=()=>{ if(xr.session) xr.session.end(); else if(xr8) stopXR8(); };
@@ -1008,7 +1016,7 @@ async function startXR8(){
     ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height*2-1)),st.cam);
     let hit=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
     if(!hit||hit.distanceTo(st.cam.position)>6){ const d=new THREE.Vector3(); st.cam.getWorldDirection(d); d.y=0; if(d.lengthSq()<1e-6) d.set(0,0,-1); hit=st.cam.position.clone().addScaledVector(d.normalize(),1.6); hit.y=0; }
-    world.position.copy(hit); world.scale.setScalar(REAL);
+    world.position.copy(hit); world.scale.setScalar(REAL*arK);
     world.rotation.y=Math.atan2(st.cam.position.x-hit.x,st.cam.position.z-hit.z);
     world.visible=true; st.placed=true; $('#arMsg').textContent='Touche « Jouer l’animation » : le couvercle coulisse, puis tout s’éclate.'; });
   XR8.run({canvas:cv,webgl2:true});
