@@ -996,13 +996,13 @@ async function startXR8(){
       st.cam.projectionMatrix.fromArray(intrinsics); st.cam.projectionMatrixInverse.copy(st.cam.projectionMatrix).invert(); },
     onCanvasSizeChange:({canvasWidth,canvasHeight})=>{ if(st.ren) st.ren.setSize(canvasWidth,canvasHeight,false); },
     onRender:()=>{ if(!st.ren) return; st.ren.clearDepth(); st.ren.render(st.scene,st.cam); },
-    onException:e=>{ console.error('8th Wall',e); if(xr8===st){ stopXR8(); arHelp('Réalité augmentée','Impossible de lancer l’AR : '+(e&&e.message?e.message:e)); } },
+    onException:e=>{ console.error('8th Wall',e); if(xr8===st){ stopXR8(); arHelp('Réalité augmentée','Le moteur AR s’est arrêté : '+(e&&e.message?e.message:e)); } },
   };
   XR8.XrController.configure({disableWorldTracking:false,scale:'absolute'});
   XR8.clearCameraPipelineModules();
   XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),mod,XR8.XrController.pipelineModule(),...(XR8.XrPermissions?[XR8.XrPermissions.pipelineModule()]:[])]);
   world.visible=false; document.body.classList.add('inxr'); $('#stage').style.visibility='hidden'; select(null);
-  $('#arMsg').textContent='Bouge ton téléphone, puis touche le sol pour placer le TabliCool.';
+  $('#arMsg').textContent='AR 8th Wall · bouge ton téléphone, puis touche le sol pour placer le TabliCool.';
   cv.addEventListener('pointerup',e=>{ if(st.placed||!st.cam) return;
     const b=cv.getBoundingClientRect(), ray=new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height*2-1)),st.cam);
@@ -1011,7 +1011,7 @@ async function startXR8(){
     world.position.copy(hit); world.scale.setScalar(REAL);
     world.rotation.y=Math.atan2(st.cam.position.x-hit.x,st.cam.position.z-hit.z);
     world.visible=true; st.placed=true; $('#arMsg').textContent='Touche « Jouer l’animation » : le couvercle coulisse, puis tout s’éclate.'; });
-  XR8.run({canvas:cv});
+  XR8.run({canvas:cv,webgl2:true});
 }
 function stopXR8(){
   const st=xr8; if(!st) return; xr8=null; arAnim=null;
@@ -1029,8 +1029,8 @@ function prepareUSDZ(){
     // les userData des pièces se référencent entre eux : on les vide le temps de la copie
     const saved=pickables.map(m=>[m,m.userData]); pickables.forEach(m=>{m.userData={};});
     let c; try{ c=root.clone(true); } finally{ saved.forEach(([m,u])=>{m.userData=u;}); }
-    const g=new THREE.Group(); g.add(c); g.scale.setScalar(REAL); const sc=new THREE.Scene(); sc.add(g); const clip=buildAnimClip();
-    const buf=await new USDZExporter().parseAsync(sc,{quickLookCompatible:true,maxTextureSize:512,animations:[clip],animationFrameRate:24,ar:{anchoring:{type:'plane'},planeAnchoring:{alignment:'horizontal'}}});
+    const g=new THREE.Group(); g.add(c); g.scale.setScalar(REAL); const sc=new THREE.Scene(); sc.add(g);
+    const buf=await new USDZExporter().parseAsync(sc,{quickLookCompatible:true,maxTextureSize:512,ar:{anchoring:{type:'plane'},planeAnchoring:{alignment:'horizontal'}}});
     usdzUrl=URL.createObjectURL(new Blob([buf],{type:'model/vnd.usdz+zip'})); return usdzUrl;
   })().catch(e=>{usdzBusy=null;throw e;});
   return usdzBusy;
@@ -1049,8 +1049,8 @@ $('#bAR').onclick=async()=>{
   try{
     if(isIOS){
       // 1) moteur 8th Wall dans la page (bouton « Jouer l’animation »), 2) repli : visionneuse Apple
-      const viaQL=()=>{ if(usdzUrl) return openQuickLook(usdzUrl); return null; };
-      if(window.XR8){ try{ return await startXR8(); }catch(e){ console.warn('8th Wall indisponible, repli Quick Look',e); stopXR8(); } }
+      let qlWhy='';
+      if(window.XR8){ try{ return await startXR8(); }catch(e){ console.warn('8th Wall indisponible, repli Quick Look',e); stopXR8(); qlWhy='Le moteur AR n’a pas démarré ('+(e&&e.message?e.message:e)+'). '; } }
       else{
         b.textContent='Préparation…'; b.disabled=true; let ok8=false;
         try{ await loadXR8(); ok8=true; }catch(e){ console.warn('8th Wall',e); } finally{ b.textContent=old; b.disabled=false; }
@@ -1065,7 +1065,7 @@ $('#bAR').onclick=async()=>{
       if(usdzUrl) return openQuickLook(usdzUrl);
       b.textContent='Préparation…'; b.disabled=true;
       try{ await prepareUSDZ(); } finally{ b.textContent=old; b.disabled=false; }
-      arHelp('Prêt pour la réalité augmentée','Le modèle est prêt. Touche le bouton ci-dessous pour l’ouvrir dans la visionneuse AR d’Apple.');
+      arHelp('Visionneuse Apple (sans animation)',qlWhy+'Dans cette visionneuse, il n’y a pas de bouton d’animation : le modèle s’ouvre seul, à taille réelle.');
       const ok=$('#arOk'); ok.textContent='Ouvrir en AR'; ok.onclick=()=>{ $('#arhelp').classList.remove('show'); ok.textContent='Compris'; ok.onclick=()=>$('#arhelp').classList.remove('show'); openQuickLook(usdzUrl); };
       return;
     }
