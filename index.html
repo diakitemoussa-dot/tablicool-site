@@ -940,7 +940,7 @@ function playAR(){
 $('#arPlay').addEventListener('beforexrselect',e=>e.preventDefault());
 $('#arPlay').onclick=playAR;
 let arK=1;
-function applyArScale(){ const placed=xr8?xr8.placed:xr.placed; if(placed||world.visible) world.scale.setScalar(REAL*arK); $('#arMsg').textContent='Taille : '+Math.round(arK*100)+' % (table de '+(1.81*arK).toFixed(2).replace('.',',')+' m)'; }
+function applyArScale(){ const placed=quest.active||(xr8?xr8.placed:xr.placed); if(placed||world.visible) world.scale.setScalar(REAL*arK); const m='Taille : '+Math.round(arK*100)+' % (table de '+(1.81*arK).toFixed(2).replace('.',',')+' m)'; $('#arMsg').textContent=m; if(quest.active) quest.msg=m; }
 $('#arSmaller').onclick=()=>{ arK=Math.max(.2,arK/1.15); applyArScale(); };
 $('#arBigger').onclick=()=>{ arK=Math.min(3,arK*1.15); applyArScale(); };
 
@@ -969,6 +969,186 @@ for(const id of ['arReplace','arExplode','arExit','arPlay','arSmaller','arBigger
 $('#arReplace').onclick=()=>{ xr.placed=false; if(xr8) xr8.placed=false; world.visible=false; $('#arMsg').textContent='Touche le sol pour placer le TabliCool.'; };
 $('#arExplode').onclick=()=>setExplode(state.Gt>.5?0:1);
 $('#arExit').onclick=()=>{ if(xr.session) xr.session.end(); else if(xr8) stopXR8(); };
+
+/* ---------- Meta Quest : réalité mixte (passthrough), manettes et mains ----------
+   Le joueur est dans sa vraie pièce. Le TabliCool est posé devant lui, à taille réelle.
+   - rayon + gâchette (ou pincement) sur une pièce : clic = sélection / tiroir ; maintenu = attraper et déplacer
+   - joystick avant/arrière pendant qu'on tient une pièce : l'éloigner ou la rapprocher
+   - grip (une main) : déplacer tout le TabliCool · deux grips : taille + rotation
+   - panneau flottant : animation, éclater, taille, replacer, infos de la pièce visée                          */
+const isQuest=/OculusBrowser|Quest/i.test(UA);
+const quest={active:false,session:null,floorY:0,floorLocal:false,needPlace:false,msg:'',ctl:[],sq:null,hover:new Set(),hb:[],head:new THREE.Vector3(0,1.6,0),fwd:new THREE.Vector3(0,0,-1),dirty:true,sig:''};
+const QW=1024,QH=720; let qBtns=[];
+const qCv=document.createElement('canvas'); qCv.width=QW; qCv.height=QH; const qg=qCv.getContext('2d');
+const qTex=new THREE.CanvasTexture(qCv); qTex.colorSpace=THREE.SRGBColorSpace; qTex.anisotropy=4;
+const qPanel=new THREE.Mesh(new THREE.PlaneGeometry(.64,.45),new THREE.MeshBasicMaterial({map:qTex,transparent:true,toneMapped:false,side:THREE.DoubleSide}));
+qPanel.visible=false; scene.add(qPanel);
+const qTagCv=document.createElement('canvas'); qTagCv.width=512; qTagCv.height=128; const qTagTex=new THREE.CanvasTexture(qTagCv); qTagTex.colorSpace=THREE.SRGBColorSpace;
+const qTag=new THREE.Mesh(new THREE.PlaneGeometry(.26,.065),new THREE.MeshBasicMaterial({map:qTagTex,transparent:true,toneMapped:false,depthTest:false}));
+qTag.renderOrder=12; qTag.visible=false; scene.add(qTag); let qTagTxt='';
+function qSetTag(t){ if(t===qTagTxt) return; qTagTxt=t; const g=qTagCv.getContext('2d'); g.clearRect(0,0,512,128);
+  g.fillStyle='rgba(36,26,41,.92)'; g.beginPath(); g.roundRect(4,14,504,100,44); g.fill(); g.strokeStyle='rgba(249,213,139,.8)'; g.lineWidth=3; g.stroke();
+  g.fillStyle='#F8F3EA'; g.textAlign='center'; g.textBaseline='middle'; let s=44; g.font='600 '+s+'px "Segoe UI",Arial,sans-serif';
+  while(g.measureText(t).width>470&&s>20){ s-=2; g.font='600 '+s+'px "Segoe UI",Arial,sans-serif'; } g.fillText(t,256,66); qTagTex.needsUpdate=true; }
+function qReset(now){ for(const u of state.units){ if(u.off){ if(now){ u.off.set(0,0,0); u.offReset=false; } else u.offReset=true; } } }
+function qButtons(){
+  const u=state.sel, exp=state.Gt>.5, b=[];
+  b.push({x:24,y:120,w:316,h:92,t:'▶  Jouer l’animation',gold:1,fn:()=>{ qReset(true); playAR(); }});
+  b.push({x:354,y:120,w:316,h:92,t:exp?'Remonter':'Éclater',fn:()=>{ if(exp) qReset(); setExplode(exp?0:1); }});
+  b.push({x:684,y:120,w:316,h:92,t:'Tout remettre',fn:()=>{ qReset(); state.units.forEach(x=>{x.st=0;x.ft=0;}); setExplode(0); }});
+  [['Taille −',()=>$('#arSmaller').onclick()],['Taille +',()=>$('#arBigger').onclick()],['Replacer',()=>qPlace()],['Panneau ici',()=>qPlacePanel()]]
+    .forEach((r,i)=>b.push({x:24+i*247,y:226,w:235,h:74,t:r[0],fn:r[1]}));
+  b.push({x:744,y:20,w:256,h:60,t:'Quitter l’AR',danger:1,fn:()=>{ quest.session&&quest.session.end(); }});
+  if(u){ const k=[];
+    if(u.kind==='drawer'||u.kind==='lid') k.push([u.st?(u.kind==='lid'?(u.actClose||'Refermer'):'Fermer le tiroir'):(u.kind==='lid'?(u.actOpen||'Faire coulisser'):'Ouvrir le tiroir'),()=>{ u.st=u.st?0:1; }]);
+    k.push([u.ft?'Remonter la pièce':'Démonter la pièce',()=>{ u.ft=u.ft?0:1; updateState(); }]);
+    k.push(['Fermer la fiche',()=>select(null)]);
+    const w=(1000-12*(k.length-1))/k.length; k.forEach((r,i)=>b.push({x:24+i*(w+12),y:620,w,h:76,t:r[0],fn:r[1]})); }
+  return b;
+}
+function qWrapLines(g,txt,w,max){ const out=[]; let line=''; for(const wd of (txt||'').split(' ')){ const t=line?line+' '+wd:wd; if(g.measureText(t).width>w&&line){ out.push(line); line=wd; } else line=t; } if(line) out.push(line);
+  if(out.length>max){ out.length=max; out[max-1]=out[max-1].replace(/\s*\S*$/,'')+'…'; } return out; }
+function qDraw(){
+  const g=qg, u=state.sel; qBtns=qButtons(); g.clearRect(0,0,QW,QH);
+  const bg=g.createLinearGradient(0,0,QW,QH); bg.addColorStop(0,'rgba(85,65,93,.96)'); bg.addColorStop(1,'rgba(40,29,47,.97)');
+  g.fillStyle=bg; g.beginPath(); g.roundRect(0,0,QW,QH,44); g.fill(); g.strokeStyle='rgba(195,165,199,.55)'; g.lineWidth=3; g.stroke();
+  g.textBaseline='middle'; g.textAlign='left';
+  g.font='200 54px "Segoe UI",Arial,sans-serif'; g.fillStyle='#F8F3EA'; g.fillText('Tabli',28,52); const tw=g.measureText('Tabli').width; g.fillStyle='#F9D58B'; g.fillText('Cool',28+tw,52);
+  g.font='300 24px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.78)'; g.fillText(quest.msg||'',28,100);
+  for(const b of qBtns){ const hv=quest.hb.includes(b.t);
+    g.beginPath(); g.roundRect(b.x,b.y,b.w,b.h,22);
+    g.fillStyle=b.gold?(hv?'#FFE7B0':'#F9D58B'):(b.danger?(hv?'rgba(214,92,120,.55)':'rgba(214,92,120,.25)'):(hv?'rgba(249,213,139,.32)':'rgba(248,243,234,.10)')); g.fill();
+    g.lineWidth=hv?4:2; g.strokeStyle=hv?'#F9D58B':'rgba(195,165,199,.5)'; g.stroke();
+    g.fillStyle=b.gold?'#2D2134':'#F8F3EA'; g.textAlign='center'; g.font='600 '+(b.h>80?30:27)+'px "Segoe UI",Arial,sans-serif'; g.fillText(b.t,b.x+b.w/2,b.y+b.h/2+2); }
+  g.textAlign='left';
+  if(u){ g.font='600 22px "Segoe UI",Arial,sans-serif'; g.fillStyle='#C3A5C7'; g.fillText((u.mat||'Pièce').toUpperCase(),28,338);
+    g.font='300 44px "Segoe UI",Arial,sans-serif'; g.fillStyle='#F8F3EA'; g.fillText(u.label,28,388);
+    if(u.dim){ g.font='300 28px "Segoe UI",Arial,sans-serif'; g.fillStyle='#F9D58B'; g.fillText(u.dim[0]+' × '+u.dim[1]+' × '+u.dim[2]+' cm  (long. × prof. × haut.)',28,440); }
+    g.font='300 26px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.86)'; qWrapLines(g,u.desc,970,4).forEach((l,i)=>g.fillText(l,28,486+i*34));
+  } else { g.font='300 27px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.82)';
+    ['Vise une pièce avec le rayon : son nom apparaît.','Gâchette (ou pincement) : toucher un tiroir, ou attraper et déplacer.','Joystick avant/arrière : éloigner ou rapprocher la pièce tenue.','Grip : déplacer le TabliCool · deux grips : taille et rotation.']
+      .forEach((l,i)=>g.fillText(l,28,356+i*52)); }
+  qTex.needsUpdate=true;
+}
+function qHit(uv){ const px=uv.x*QW, py=(1-uv.y)*QH; return qBtns.find(b=>px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h)||null; }
+function qPulse(c,s=.35,ms=25){ try{ const a=c.src&&c.src.gamepad&&c.src.gamepad.hapticActuators&&c.src.gamepad.hapticActuators[0]; if(a&&a.pulse) a.pulse(s,ms); }catch(e){} }
+function qPlace(){
+  const h=quest.head,f=quest.fwd; if(quest.floorLocal&&!quest.floorSet){ quest.floorY=h.y-1.6; quest.floorSet=true; }
+  world.position.set(h.x+f.x*1.6,quest.floorY,h.z+f.z*1.6); world.rotation.set(0,Math.atan2(h.x-world.position.x,h.z-world.position.z),0);
+  world.scale.setScalar(REAL*arK); world.visible=true; quest.msg='Le TabliCool est devant toi, à taille réelle. Attrape une pièce !';
+}
+function qPlacePanel(){
+  const h=quest.head,f=quest.fwd; qPanel.position.set(h.x+f.x*.85+f.z*.5,h.y-.22,h.z+f.z*.85-f.x*.5);
+  qPanel.rotation.set(0,Math.atan2(h.x-qPanel.position.x,h.z-qPanel.position.z),0);
+}
+function qInit(){
+  if(quest.ctl.length) return;
+  for(let i=0;i<2;i++){
+    const obj=renderer.xr.getController(i), grip=renderer.xr.getControllerGrip(i);
+    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xF9D58B,transparent:true,opacity:.85,depthTest:false}));
+    line.renderOrder=10; line.visible=false; obj.add(line);
+    const dot=new THREE.Mesh(new THREE.SphereGeometry(.008,14,10),new THREE.MeshBasicMaterial({color:0xFFF3C4,depthTest:false})); dot.renderOrder=11; dot.visible=false; scene.add(dot);
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(.017,.022,.11,16).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x55415D,roughness:.5})); body.position.z=.03; body.visible=false; grip.add(body);
+    const c={i,obj,grip,line,dot,body,src:null,hand:false,hov:null,hovBtn:null,hp:null,hit:new THREE.Vector3(),dist:1,grab:null,sqz:false};
+    obj.addEventListener('connected',e=>{ c.src=e.data; c.hand=!!e.data.hand; body.visible=!c.hand; });
+    obj.addEventListener('disconnected',()=>{ c.src=null; line.visible=false; dot.visible=false; c.grab=null; c.sqz=false; qSqBase(); });
+    obj.addEventListener('selectstart',()=>qSelStart(c)); obj.addEventListener('selectend',()=>qSelEnd(c));
+    obj.addEventListener('squeezestart',()=>{ c.sqz=true; qSqBase(); }); obj.addEventListener('squeezeend',()=>{ c.sqz=false; qSqBase(); });
+    scene.add(obj); scene.add(grip); quest.ctl.push(c);
+  }
+}
+function qSelStart(c){
+  if(!quest.active) return;
+  if(c.hov==='panel'){ if(c.hovBtn){ qPulse(c,.5,40); c.hovBtn.fn(); quest.dirty=true; } return; }
+  if(c.hov&&c.hov.id){ const u=c.hov, off=u.off||(u.off=new THREE.Vector3()); u.offReset=false;
+    const par=u.group.parent; par.updateWorldMatrix(true,false);
+    c.grab={u,t0:performance.now(),lp0:par.worldToLocal(c.hit.clone()),off0:off.clone(),dist:c.dist,w0:c.hit.clone(),moved:0}; qPulse(c,.3,25); }
+  else if(!c.hov){ select(null); }
+}
+function qSelEnd(c){
+  const g=c.grab; if(!g) return; c.grab=null; const u=g.u;
+  select(u);
+  if(g.moved<.08&&performance.now()-g.t0<650){
+    if(u.kind==='drawer'||u.kind==='lid'){ u.st=u.st?0:1; if(u.st&&u.slideHint) quest.msg=u.slideHint; }
+    qPulse(c,.6,40);
+  }
+  quest.dirty=true;
+}
+function qSqBase(){
+  const a=quest.ctl.filter(c=>c.sqz&&c.src&&c.obj.visible); quest.sq=null; if(!a.length) return;
+  const P=a.map(c=>new THREE.Vector3().setFromMatrixPosition(c.obj.matrixWorld)), mid=P.reduce((s,p)=>s.add(p),new THREE.Vector3()).multiplyScalar(1/P.length);
+  quest.sq={a,mid0:mid,pos0:world.position.clone(),rot0:world.rotation.y,k0:arK,d0:P.length>1?Math.max(.05,P[0].distanceTo(P[1])):1,a0:P.length>1?Math.atan2(P[1].x-P[0].x,P[1].z-P[0].z):0};
+}
+const qRC=new THREE.Raycaster(), _qo=new THREE.Vector3(), _qd=new THREE.Vector3(), _qq=new THREE.Quaternion(), _qs=new THREE.Vector3();
+function qUpdate(dt,xrFrame){
+  if(xrFrame){ const vp=xrFrame.getViewerPose(renderer.xr.getReferenceSpace());
+    if(vp){ const t=vp.transform, o=t.orientation; quest.head.set(t.position.x,t.position.y,t.position.z); _qq.set(o.x,o.y,o.z,o.w); quest.fwd.set(0,0,-1).applyQuaternion(_qq); quest.fwd.y=0;
+      if(quest.fwd.lengthSq()<1e-4) quest.fwd.set(0,0,-1); quest.fwd.normalize();
+      if(quest.needPlace){ qPlace(); qPlacePanel(); quest.needPlace=false; quest.dirty=true; } } }
+  qPanel.rotation.y=Math.atan2(quest.head.x-qPanel.position.x,quest.head.z-qPanel.position.z);
+  const hov=new Set(); quest.hb=[]; let tagU=null, tagAt=null;
+  for(const c of quest.ctl){
+    c.obj.updateMatrixWorld(true);
+    const live=!!c.src&&c.obj.visible; c.line.visible=live;
+    if(!live){ c.dot.visible=false; c.hov=null; c.hovBtn=null; continue; }
+    c.obj.matrixWorld.decompose(_qo,_qq,_qs); _qd.set(0,0,-1).applyQuaternion(_qq);
+    let dist=2, target=null, btn=null, pt=null;
+    if(c.grab){
+      const gp=c.src.gamepad; if(gp&&gp.axes.length>3&&Math.abs(gp.axes[3])>.15) c.grab.dist=THREE.MathUtils.clamp(c.grab.dist-gp.axes[3]*dt*1.2,.2,4);
+      const p=_qo.clone().addScaledVector(_qd,c.grab.dist), u=c.grab.u, par=u.group.parent; par.updateWorldMatrix(true,false);
+      u.off.copy(c.grab.off0).add(par.worldToLocal(p.clone())).sub(c.grab.lp0); c.grab.moved=Math.max(c.grab.moved,p.distanceTo(c.grab.w0));
+      target=u; pt=p; dist=c.grab.dist;
+    } else {
+      qRC.set(_qo,_qd); qRC.far=6; let dp=Infinity, hpnt=null;
+      const hp=qPanel.visible?qRC.intersectObject(qPanel,false)[0]:null; if(hp) dp=hp.distance;
+      const hu=qRC.intersectObjects(pickables,false).find(h=>h.object.userData.unit&&h.object.userData.unit.kind!=='static');
+      if(hu&&hu.distance<dp){ target=hu.object.userData.unit; dist=hu.distance; pt=hu.point; }
+      else if(hp){ target='panel'; dist=hp.distance; pt=hp.point; btn=qHit(hp.uv); }
+    }
+    c.hov=target; c.hovBtn=btn; c.dist=dist; if(pt) c.hit.copy(pt);
+    c.line.scale.z=pt?dist:1.2; c.dot.visible=!!pt; if(pt) c.dot.position.copy(pt);
+    const key=target==='panel'?(btn?btn.t:'panel'):target;
+    if(key!==c.hp){ c.hp=key; if(key&&key!=='panel') qPulse(c,.15,12); }
+    if(target&&target!=='panel'){ hov.add(target); if(!tagU){ tagU=target; tagAt=pt; } }
+    if(btn) quest.hb.push(btn.t);
+  }
+  for(const u of quest.hover) if(!hov.has(u)&&u!==state.sel) setHighlight(u,false);
+  for(const u of hov) if(!quest.hover.has(u)&&u!==state.sel) setHighlight(u,true);
+  quest.hover=hov;
+  if(tagU){ qSetTag(tagU.label); qTag.position.copy(tagAt).add(_qs.set(0,.09,0)); qTag.lookAt(quest.head); qTag.visible=true; } else qTag.visible=false;
+  const sq=quest.sq;
+  if(sq){ const P=sq.a.map(c=>new THREE.Vector3().setFromMatrixPosition(c.obj.matrixWorld)), mid=P.reduce((s,p)=>s.add(p),new THREE.Vector3()).multiplyScalar(1/P.length);
+    if(P.length>1){ const ang=Math.atan2(P[1].x-P[0].x,P[1].z-P[0].z)-sq.a0, k=THREE.MathUtils.clamp(sq.k0*P[0].distanceTo(P[1])/sq.d0,.2,3), r=k/sq.k0, cs=Math.cos(ang), sn=Math.sin(ang);
+      const ox=sq.pos0.x-sq.mid0.x, oz=sq.pos0.z-sq.mid0.z;
+      world.position.set(mid.x+r*(ox*cs+oz*sn),quest.floorY,mid.z+r*(-ox*sn+oz*cs)); world.rotation.y=sq.rot0+ang;
+      if(Math.abs(k-arK)>1e-4){ arK=k; world.scale.setScalar(REAL*arK); const m='Taille : '+Math.round(arK*100)+' % (table de '+(1.81*arK).toFixed(2).replace('.',',')+' m)'; if(m!==quest.msg) quest.msg=m; } }
+    else world.position.set(sq.pos0.x+mid.x-sq.mid0.x,quest.floorY,sq.pos0.z+mid.z-sq.mid0.z);
+  }
+  const sig=[state.sel&&state.sel.id,state.sel&&state.sel.st,state.sel&&state.sel.ft,state.Gt>.5,quest.msg,quest.hb.join('|')].join('~');
+  if(sig!==quest.sig||quest.dirty){ quest.sig=sig; quest.dirty=false; qDraw(); }
+}
+function qCleanup(){
+  quest.active=false; quest.session=null; quest.sq=null;
+  for(const c of quest.ctl){ c.grab=null; c.sqz=false; c.dot.visible=false; c.line.visible=false; }
+  for(const u of quest.hover) if(u!==state.sel) setHighlight(u,false); quest.hover=new Set();
+  qPanel.visible=false; qTag.visible=false; qTagTxt='';
+  state.units.forEach(u=>{ if(u.off) u.off.set(0,0,0); u.offReset=false; });
+  arAnim=null; renderer.xr.enabled=false; world.visible=true; halo.visible=true; world.scale.setScalar(1); world.position.set(0,0,0); world.rotation.set(0,0,0);
+  scene.environmentIntensity=.55; document.body.classList.remove('inxr'); $('#stage').style.visibility='visible'; resize();
+}
+async function startQuest(){
+  qInit(); let session,floor=true;
+  try{ session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking']}); }
+  catch(e){ console.warn('local-floor refusé, repli sur local',e); floor=false; session=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['hand-tracking']}); }
+  Object.assign(quest,{session,active:true,floorLocal:!floor,floorSet:false,floorY:0,needPlace:true,msg:'Regarde devant toi : le TabliCool arrive…',sq:null,dirty:true});
+  session.addEventListener('end',qCleanup);
+  try{
+    renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType(floor?'local-floor':'local'); await renderer.xr.setSession(session);
+  }catch(e){ qCleanup(); try{ session.end(); }catch(_){} throw e; }
+  select(null); world.visible=false; halo.visible=false; scene.environmentIntensity=.8; document.body.classList.add('inxr'); $('#stage').style.visibility='hidden';
+  qPanel.visible=true; qDraw();
+}
+if(isQuest) $('#bAR').textContent='Réalité mixte (Quest)';
 
 /* ---------- iOS : réalité augmentée dans la page avec le moteur 8th Wall ---------- */
 let xr8=null, xr8Loading=null;
@@ -1055,6 +1235,11 @@ function sceneViewer(){
 $('#bAR').onclick=async()=>{
   const b=$('#bAR'); const old=b.textContent;
   try{
+    if(isQuest){
+      let ok=false; try{ ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'); }catch(e){}
+      if(!ok) return arHelp('Réalité mixte','Le passthrough n’est pas disponible. Dans le Quest : Paramètres → Confidentialité et sécurité, autorise l’accès aux caméras (passthrough) pour le navigateur, puis recharge la page.');
+      try{ return await startQuest(); }catch(e){ console.error(e); return arHelp('Réalité mixte','Impossible de lancer la réalité mixte : '+(e&&e.message?e.message:e)+'. La page doit être en https.'); }
+    }
     if(isIOS){
       // 1) moteur 8th Wall dans la page (bouton « Jouer l’animation »), 2) repli : visionneuse Apple
       let qlWhy='';
@@ -1142,13 +1327,16 @@ function frame(time,xrFrame){
   }
   state.Gprev=state.G;
   const maxDelay=.5;
+  if(quest.active) qUpdate(dt,xrFrame);
   if(arAnim){ arAnim.t+=dt; if(arAnim.t>=AN.end){ arAnim=null; state.units.forEach(u=>{ if(u.kind==='lid'){u.st=1;u.s=1;} }); state.G=state.Gt=state.Gprev=1; rng.value=100; updateState(); } }
   for(const u of state.units){
+    if(u.off&&u.offReset){ u.off.multiplyScalar(Math.max(0,1-dt*6)); if(u.off.lengthSq()<1e-6){ u.off.set(0,0,0); u.offReset=false; } }
     if(arAnim){ u.group.position.copy(poseAt(u,arAnim.t,tmpP)); continue; }
     u.f+=(u.ft-u.f)*Math.min(1,dt*4.5); u.s+=(u.st-u.s)*Math.min(1,dt*5.5);
     const local=Math.min(1,Math.max(0,(state.G-u.delay)/(1-maxDelay)));
     const e=Math.max(smooth(local),smooth(Math.min(1,u.f))), sv=u.slideVec||[0,0,0];
     u.group.position.set(u.vec[0]*e+sv[0]*u.s,u.vec[1]*e+sv[1]*u.s,u.vec[2]*e+sv[2]*u.s);
+    if(u.off) u.group.position.add(u.off);
   }
   for(const m of pickables){ const s=m.userData.sway; if(s===undefined) continue; const r=m.userData.baseRot;
     m.rotation.x=r.x+Math.sin(t*1.1+s)*0.022; m.rotation.z=r.z+Math.cos(t*0.9+s*1.3)*0.022; }
@@ -1161,7 +1349,7 @@ function frame(time,xrFrame){
 }
 resize();
 renderer.setAnimationLoop(frame);
-window.__tc={animDump,prepareUSDZ,loadXR8,playAR,state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
+window.__tc={quest,qInit,qUpdate,qSelStart,qSelEnd,qDraw,qPlace,qPlacePanel,qCv,qPanel,pickables,animDump,prepareUSDZ,loadXR8,playAR,state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
 </script>
 </body>
 </html>

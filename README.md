@@ -11,3 +11,10 @@ Test local : `node` + un petit serveur statique, puis ouvrir `http://localhost:<
 - `tablicool_ar.glb` / `tablicool2_ar.glb` : fichiers AR avec l'animation `Demonter` écrite dans le glb (Scene Viewer). À régénérer si le modèle change.
 - iOS : le moteur 8th Wall (binaire `@8thwall/engine-binary@1.0.0`) est chargé depuis jsDelivr au premier usage (seule exception au « pas de CDN »).
 
+
+## Meta Quest 3 : réalité mixte (passthrough)
+Ouvrir l'URL (https obligatoire) dans le navigateur du Quest, entrer, puis « Réalité mixte (Quest) ». Le TabliCool se pose à 1,6 m devant le joueur, au sol, à taille réelle.
+- Rayon + gâchette (ou pincement des mains) sur une pièce : clic = sélection / ouvre un tiroir ; maintenu = attraper et déplacer (joystick avant/arrière = éloigner/rapprocher).
+- Grip : déplacer le TabliCool ; deux grips : taille + rotation.
+- Panneau flottant : animation, éclater/remonter, tout remettre, taille, replacer, infos et actions de la pièce visée.
+- Code : bloc « Meta Quest » dans `index.html` (fonctions `startQuest`, `qUpdate`...). Test sans casque : `window.__tc.quest`.
