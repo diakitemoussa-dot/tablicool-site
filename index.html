@@ -970,12 +970,13 @@ $('#arReplace').onclick=()=>{ xr.placed=false; if(xr8) xr8.placed=false; world.v
 $('#arExplode').onclick=()=>setExplode(state.Gt>.5?0:1);
 $('#arExit').onclick=()=>{ if(xr.session) xr.session.end(); else if(xr8) stopXR8(); };
 
-/* ---------- Meta Quest : réalité mixte (passthrough), manettes et mains ----------
-   Le joueur est dans sa vraie pièce. Le TabliCool est posé devant lui, à taille réelle.
-   - rayon + gâchette (ou pincement) sur une pièce : clic = sélection / tiroir ; maintenu = attraper et déplacer
-   - joystick avant/arrière pendant qu'on tient une pièce : l'éloigner ou la rapprocher
-   - grip (une main) : déplacer tout le TabliCool · deux grips : taille + rotation
-   - panneau flottant : animation, éclater, taille, replacer, infos de la pièce visée                          */
+/* ---------- Meta Quest : réalité mixte (passthrough), mains avatar translucides ----------
+   Le joueur est dans sa vraie pièce, le TabliCool est posé devant lui à taille réelle. Pas de rayon : on touche avec la main.
+   - mains suivies (ou main virtuelle sur la manette) : main avatar translucide qui suit les doigts
+   - effleurer une pièce du bout de l'index : elle est sélectionnée ; l'approcher : elle s'illumine
+   - pincer (mains) ou serrer grip/gâchette (manettes) près d'une pièce : la saisir et la déplacer ; geste bref sur un tiroir : ouvrir/fermer
+   - deux mains qui serrent dans le vide : taille + rotation
+   - panneau flottant : toucher un bouton du bout de l'index                                            */
 const isQuest=/OculusBrowser|Quest/i.test(UA);
 const quest={active:false,session:null,floorY:0,floorLocal:false,needPlace:false,msg:'',ctl:[],sq:null,hover:new Set(),hb:[],head:new THREE.Vector3(0,1.6,0),fwd:new THREE.Vector3(0,0,-1),dirty:true,sig:''};
 const QW=1024,QH=720; let qBtns=[];
@@ -1027,9 +1028,9 @@ function qDraw(){
     g.font='300 26px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.86)'; qWrapLines(g,u.desc,970,4).forEach((l,i)=>g.fillText(l,28,486+i*34));
   } else { g.font='300 27px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.82)';
     (quest.mode==='hands'
-      ?['Approche ta main d’une pièce : son nom apparaît.','Pince (pouce + index) pour l’attraper et la déplacer.','Un pincement rapide sur un tiroir l’ouvre ou le ferme.','Deux mains qui pincent dans le vide : taille et rotation.','Touche un bouton du bout de l’index pour l’activer.']
+      ?['Effleure une pièce du bout de l’index : elle se sélectionne.','Pince (pouce + index) près d’une pièce pour la déplacer.','Un pincement rapide sur un tiroir l’ouvre ou le ferme.','Deux mains qui pincent dans le vide : taille et rotation.','Touche un bouton du bout de l’index pour l’activer.']
       :quest.mode==='controllers'
-      ?['Vise une pièce avec le rayon : son nom apparaît.','Gâchette : toucher un tiroir, ou attraper et déplacer.','Joystick avant/arrière : éloigner ou rapprocher la pièce tenue.','Grip : déplacer le TabliCool · deux grips : taille et rotation.']
+      ?['Ta main virtuelle suit la manette.','Approche une pièce, serre le grip ou la gâchette pour la saisir.','Un serrage bref sur un tiroir l’ouvre ou le ferme.','Deux mains qui serrent dans le vide : taille et rotation.','Touche un bouton de l’index, gâchette relâchée.']
       :['Montre tes mains (suivi des mains activé dans le Quest)','ou prends une manette.','Avance vers le TabliCool pour le toucher.'])
       .forEach((l,i)=>g.fillText(l,28,356+i*52)); }
   { const m=quest.mode; g.textAlign='left'; g.fillStyle=m==='none'?'#E3A857':'#7BD88F'; g.beginPath(); g.arc(300,50,9,0,7); g.fill();
@@ -1040,43 +1041,105 @@ function qHit(uv){ const px=uv.x*QW, py=(1-uv.y)*QH; return qBtns.find(b=>px>=b.
 function qPulse(c,s=.35,ms=25){ try{ const a=c.src&&c.src.gamepad&&c.src.gamepad.hapticActuators&&c.src.gamepad.hapticActuators[0]; if(a&&a.pulse) a.pulse(s,ms); }catch(e){} }
 function qPlace(){
   const h=quest.head,f=quest.fwd; if(quest.floorLocal&&!quest.floorSet){ quest.floorY=h.y-1.6; quest.floorSet=true; }
-  world.position.set(h.x+f.x*1.2,quest.floorY,h.z+f.z*1.2); world.rotation.set(0,Math.atan2(h.x-world.position.x,h.z-world.position.z),0);
-  world.scale.setScalar(REAL*arK); world.visible=true; quest.msg='Le TabliCool est devant toi, à taille réelle. Attrape une pièce !';
+  world.position.set(h.x+f.x*1.0,quest.floorY,h.z+f.z*1.0); world.rotation.set(0,Math.atan2(h.x-world.position.x,h.z-world.position.z),0);
+  world.scale.setScalar(REAL*arK); world.visible=true; quest.msg='Le TabliCool est devant toi, à taille réelle. Touche-le avec ta main !';
 }
 function qPlacePanel(){
-  const h=quest.head,f=quest.fwd; qPanel.position.set(h.x+f.x*.55+f.z*.4,h.y-.3,h.z+f.z*.55-f.x*.4);
+  const h=quest.head,f=quest.fwd; qPanel.position.set(h.x+f.x*.5+f.z*.38,h.y-.3,h.z+f.z*.5-f.x*.38);
   qPanel.rotation.set(0,Math.atan2(h.x-qPanel.position.x,h.z-qPanel.position.z),0);
+}
+
+/* ---------- main avatar translucide (mains suivies, ou main virtuelle posée sur la manette) ---------- */
+const QF=['index-finger','middle-finger','ring-finger','pinky-finger'];
+const QJN=['wrist','thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip'];
+for(const f of QF) QJN.push(f+'-metacarpal',f+'-phalanx-proximal',f+'-phalanx-intermediate',f+'-phalanx-distal',f+'-tip');
+const QPAIRS=[]; { const P=(a,b,r=.0082)=>QPAIRS.push([a,b,r]);
+  for(const f of QF){ const ch=[f+'-metacarpal',f+'-phalanx-proximal',f+'-phalanx-intermediate',f+'-phalanx-distal',f+'-tip']; for(let i=0;i<4;i++) P(ch[i],ch[i+1]); P('wrist',ch[0],.011); }
+  const th=['thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip']; for(let i=0;i<3;i++) P(th[i],th[i+1],.0092); P('wrist',th[0],.011);
+  for(let i=0;i<3;i++) P(QF[i]+'-phalanx-proximal',QF[i+1]+'-phalanx-proximal',.0085); P('index-finger-metacarpal','pinky-finger-metacarpal',.0105); }
+const QPALM=['wrist','index-finger-metacarpal','index-finger-phalanx-proximal','middle-finger-phalanx-proximal','ring-finger-phalanx-proximal','pinky-finger-phalanx-proximal','pinky-finger-metacarpal'];
+const _qm=new THREE.Matrix4(), _qq2=new THREE.Quaternion(), _qs2=new THREE.Vector3(), _qz=new THREE.Vector3(0,0,1), _qdd=new THREE.Vector3(), _qid=new THREE.Quaternion();
+function qMakeAvatar(){
+  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uCol:{value:new THREE.Color(0xB9A7E6)}},
+    vertexShader:`varying vec3 vN; varying vec3 vV; void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
+      #ifdef USE_INSTANCING
+      p=instanceMatrix*p; n=mat3(instanceMatrix)*n;
+      #endif
+      vec4 mv=modelViewMatrix*p; vN=normalize(normalMatrix*n); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`varying vec3 vN; varying vec3 vV; uniform vec3 uCol; void main(){ float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.2);
+      gl_FragColor=vec4(mix(uCol,vec3(1.),f*.55),.24+.5*f); }`});
+  const bg=new THREE.CylinderGeometry(1,1,1,10,1,true).rotateX(Math.PI/2).translate(0,0,.5);
+  const bones=new THREE.InstancedMesh(bg,mat,QPAIRS.length), joints=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),mat,QJN.length);
+  const pg=new THREE.BufferGeometry(), n=QPALM.length; pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array((n+1)*3),3));
+  const idx=[]; for(let i=0;i<n;i++) idx.push(n,i,(i+1)%n); pg.setIndex(idx);
+  const palm=new THREE.Mesh(pg,mat);
+  // passe de profondeur invisible : seule la couche la plus proche est dessinée, la transparence reste uniforme
+  const dmat=mat.clone(); dmat.colorWrite=false; dmat.depthWrite=true; dmat.fragmentShader='void main(){ gl_FragColor=vec4(0.); }';
+  const bones2=new THREE.InstancedMesh(bg,dmat,QPAIRS.length), joints2=new THREE.InstancedMesh(joints.geometry,dmat,QJN.length), palm2=new THREE.Mesh(pg,dmat);
+  bones2.instanceMatrix=bones.instanceMatrix; joints2.instanceMatrix=joints.instanceMatrix;
+  for(const o of [bones,joints,palm]){ o.frustumCulled=false; o.renderOrder=5; } for(const o of [bones2,joints2,palm2]){ o.frustumCulled=false; o.renderOrder=4; }
+  const g=new THREE.Group(); g.add(bones2,joints2,palm2,bones,joints,palm); g.visible=false; scene.add(g);
+  return {g,bones,joints,palm,mat};
+}
+function qDrawHand(c){
+  const A=c.av, J=c.J;
+  QPAIRS.forEach((p,k)=>{ const a=J[p[0]], b=J[p[1]]; _qdd.subVectors(b,a); const len=_qdd.length()||1e-4; _qdd.multiplyScalar(1/len);
+    _qq2.setFromUnitVectors(_qz,_qdd); _qm.compose(a,_qq2,_qs2.set(p[2],p[2],len)); A.bones.setMatrixAt(k,_qm); });
+  QJN.forEach((nm,k)=>{ const r=/tip$/.test(nm)?.0078:(nm==='wrist'?.0125:.0088); _qm.compose(J[nm],_qid,_qs2.set(r,r,r)); A.joints.setMatrixAt(k,_qm); });
+  A.bones.instanceMatrix.needsUpdate=true; A.joints.instanceMatrix.needsUpdate=true;
+  const pos=A.palm.geometry.attributes.position, n=QPALM.length; let cx=0,cy=0,cz=0;
+  QPALM.forEach((nm,i)=>{ const v=J[nm]; pos.setXYZ(i,v.x,v.y,v.z); cx+=v.x; cy+=v.y; cz+=v.z; }); pos.setXYZ(n,cx/n,cy/n,cz/n); pos.needsUpdate=true; A.palm.geometry.computeVertexNormals();
+  A.mat.uniforms.uCol.value.set(c.gripped?0xF9D58B:0xB9A7E6);
+}
+/* main virtuelle sur une manette : doigts qui se replient avec la gâchette (index) et le grip (autres doigts) */
+function qFakeHand(c){
+  const J=c.J, M=c.grip.matrixWorld, s=(c.src&&c.src.handedness==='left')?-1:1, n=-s;
+  const bt=(c.src&&c.src.gamepad&&c.src.gamepad.buttons)||[], bv=i=>bt[i]?bt[i].value:0, bd=i=>bt[i]&&(bt[i].touched||bt[i].pressed)?1:0;
+  const k=.45; c.curl.i+=(bv(0)-c.curl.i)*k; c.curl.g+=(bv(1)-c.curl.g)*k; c.curl.t+=(Math.max(bd(3),bd(4),bd(5))*.75-c.curl.t)*k;
+  const put=(nm,x,y,z)=>J[nm].set(x,y,z).applyMatrix4(M);
+  put('wrist',0,0,.075);
+  const specs=[['index-finger',.032,[.042,.026,.021],'i'],['middle-finger',.011,[.046,.029,.022],'g'],['ring-finger',-.010,[.043,.027,.021],'g'],['pinky-finger',-.030,[.034,.02,.018],'g']];
+  for(const [f,y,L,key] of specs){ const cv=c.curl[key], a1=cv*1.25, a2=a1+cv*1.45, a3=a2+cv*1.0; let x=0, z=-.03+(f==='pinky-finger'?.008:0);
+    put(f+'-metacarpal',0,y*.55,.06); put(f+'-phalanx-proximal',x,y,z);
+    x+=n*Math.sin(a1)*L[0]; z-=Math.cos(a1)*L[0]; put(f+'-phalanx-intermediate',x,y,z);
+    x+=n*Math.sin(a2)*L[1]; z-=Math.cos(a2)*L[1]; put(f+'-phalanx-distal',x,y,z);
+    x+=n*Math.sin(a3)*L[2]; z-=Math.cos(a3)*L[2]; put(f+'-tip',x,y,z); }
+  const t=c.curl.t, r=_qdd.set(0,.55,-.83).normalize(), cd=_qs2.set(n*.8,.15,-.55).normalize();
+  let dx=r.x+(cd.x-r.x)*t, dy=r.y+(cd.y-r.y)*t, dz=r.z+(cd.z-r.z)*t; const dl=Math.hypot(dx,dy,dz); dx/=dl; dy/=dl; dz/=dl;
+  let x=n*.01, y=.028, z=.05; put('thumb-metacarpal',x,y,z);
+  x+=dx*.032; y+=dy*.032; z+=dz*.032; put('thumb-phalanx-proximal',x,y,z);
+  x+=dx*.032; y+=dy*.032; z+=dz*.032; put('thumb-phalanx-distal',x,y,z);
+  x+=dx*.027; y+=dy*.027; z+=dz*.027; put('thumb-tip',x,y,z);
+}
+const QGRIP_ON=.6, QGRIP_OFF=.35;
+function qHandPose(c){
+  if(!c.src) return false; const jj=c.handObj.joints; c.handObj.updateMatrixWorld(true);
+  for(const nm of QJN){ const j=jj[nm]; if(!j||!j.visible) return false; c.J[nm].setFromMatrixPosition(j.matrixWorld); }
+  c.tip.copy(c.J['index-finger-tip']); c.pos.copy(c.J['thumb-tip']).add(c.tip).multiplyScalar(.5);
+  const d=c.J['thumb-tip'].distanceTo(c.tip); if(!c.gripped&&d<.024) c.gripped=true; else if(c.gripped&&d>.04) c.gripped=false;
+  c.reach=.05; return true;
+}
+function qCtlPose(c){
+  if(!c.src||!c.grip.visible) return false; c.grip.updateMatrixWorld(true); qFakeHand(c);
+  c.tip.copy(c.J['index-finger-tip']); c.pos.set(0,0,-.02).applyMatrix4(c.grip.matrixWorld);
+  const v=Math.max(c.curl.i,c.curl.g); if(!c.gripped&&v>QGRIP_ON) c.gripped=true; else if(c.gripped&&v<QGRIP_OFF) c.gripped=false;
+  c.reach=.07; return true;
 }
 function qInit(){
   if(quest.ctl.length) return;
   for(let i=0;i<2;i++){
-    const obj=renderer.xr.getController(i), grip=renderer.xr.getControllerGrip(i);
-    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xF9D58B,transparent:true,opacity:.85,depthTest:false}));
-    line.renderOrder=10; line.visible=false; obj.add(line);
-    const dot=new THREE.Mesh(new THREE.SphereGeometry(.008,14,10),new THREE.MeshBasicMaterial({color:0xFFF3C4,depthTest:false})); dot.renderOrder=11; dot.visible=false; scene.add(dot);
-    const body=new THREE.Mesh(new THREE.CylinderGeometry(.017,.022,.11,16).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x55415D,roughness:.5})); body.position.z=.03; body.visible=false; grip.add(body);
-    // main suivie : petites sphères sur chaque articulation (le passthrough montre déjà la vraie main)
-    const handObj=renderer.xr.getHand(i); scene.add(handObj);
-    const jm=new THREE.MeshBasicMaterial({color:0xC3A5C7,transparent:true,opacity:.6}), jg=new THREE.SphereGeometry(1,10,8);
-    handObj.addEventListener('connected',()=>{ if(handObj.userData.vis) return; handObj.userData.vis=true;
-      for(const [n,j] of Object.entries(handObj.joints)){ const s=new THREE.Mesh(jg,jm); s.scale.setScalar(/tip$/.test(n)?.0105:.0075); j.add(s); } });
-    const c={i,obj,grip,line,dot,body,handObj,src:null,hand:false,live:false,pos:new THREE.Vector3(),pd:1,pinch:false,pz:1,tp:0,hov:null,hovBtn:null,hp:null,hit:new THREE.Vector3(),dist:1,grab:null,sqz:false};
-    obj.addEventListener('connected',e=>{ c.src=e.data; c.hand=!!e.data.hand; body.visible=!c.hand; });
-    obj.addEventListener('disconnected',()=>{ c.src=null; c.live=false; c.pinch=false; line.visible=false; dot.visible=false; c.grab=null; c.sqz=false; qSqBase(); });
-    obj.addEventListener('selectstart',()=>qSelStart(c)); obj.addEventListener('selectend',()=>qSelEnd(c));
-    obj.addEventListener('squeezestart',()=>{ c.sqz=true; qSqBase(); }); obj.addEventListener('squeezeend',()=>{ c.sqz=false; qSqBase(); });
-    scene.add(obj); scene.add(grip); quest.ctl.push(c);
+    const obj=renderer.xr.getController(i), grip=renderer.xr.getControllerGrip(i), handObj=renderer.xr.getHand(i);
+    scene.add(obj); scene.add(grip); scene.add(handObj);
+    const J={}; for(const nm of QJN) J[nm]=new THREE.Vector3();
+    const c={i,obj,grip,handObj,av:qMakeAvatar(),J,curl:{i:0,g:0,t:0},src:null,hand:false,live:false,gripped:false,was:false,pos:new THREE.Vector3(),tip:new THREE.Vector3(),reach:.05,pz:1,tp:0,touchU:null,hov:null,hovBtn:null,hp:null,grab:null,sqz:false};
+    obj.addEventListener('connected',e=>{ c.src=e.data; c.hand=!!e.data.hand; });
+    obj.addEventListener('disconnected',()=>{ c.src=null; c.live=false; c.gripped=false; c.av.g.visible=false; c.grab=null; c.sqz=false; qSqBase(); });
+    quest.ctl.push(c);
   }
 }
 function qBeginGrab(c,u,pt,thr){
   const off=u.off||(u.off=new THREE.Vector3()); u.offReset=false; const par=u.group.parent; par.updateWorldMatrix(true,false);
-  c.grab={u,t0:performance.now(),lp0:par.worldToLocal(pt.clone()),off0:off.clone(),dist:c.dist,w0:pt.clone(),moved:0,thr};
-}
-function qSelStart(c){
-  if(!quest.active||c.hand) return;
-  if(c.hov==='panel'){ if(c.hovBtn){ qPulse(c,.5,40); c.hovBtn.fn(); quest.dirty=true; } return; }
-  if(c.hov&&c.hov.id){ qBeginGrab(c,c.hov,c.hit,.08); qPulse(c,.3,25); }
-  else if(!c.hov){ select(null); }
+  c.grab={u,t0:performance.now(),lp0:par.worldToLocal(pt.clone()),off0:off.clone(),w0:pt.clone(),moved:0,thr};
 }
 function qDrop(c){
   const g=c.grab; if(!g) return; c.grab=null; const u=g.u; select(u);
@@ -1086,14 +1149,13 @@ function qDrop(c){
   }
   quest.dirty=true;
 }
-function qSelEnd(c){ if(c.hand) return; qDrop(c); }
 function qSqBase(){
   const a=quest.ctl.filter(c=>c.sqz&&c.live); quest.sq=null; if(!a.length) return;
   const P=a.map(c=>c.pos.clone()), mid=P.reduce((s,p)=>s.add(p),new THREE.Vector3()).multiplyScalar(1/P.length);
   quest.sq={a,mid0:mid,pos0:world.position.clone(),rot0:world.rotation.y,k0:arK,d0:P.length>1?Math.max(.05,P[0].distanceTo(P[1])):1,a0:P.length>1?Math.atan2(P[1].x-P[0].x,P[1].z-P[0].z):0};
 }
-/* pièce la plus proche d'un point (main) : distance à la boîte englobante de chaque maillage, les petites pièces gagnent à égalité */
-const _tT=new THREE.Vector3(), _iT=new THREE.Vector3(), _inv=new THREE.Matrix4(), _lp=new THREE.Vector3(), _lsz=new THREE.Vector3(), _pz=new THREE.Vector3(), _uv=new THREE.Vector2();
+/* pièce la plus proche d'un point : distance à la boîte englobante de chaque maillage, les petites pièces gagnent à égalité */
+const _inv=new THREE.Matrix4(), _lp=new THREE.Vector3(), _lsz=new THREE.Vector3(), _pz=new THREE.Vector3(), _uv=new THREE.Vector2();
 function qNearest(P,maxD){
   let best=null,bs=1e9;
   for(const m of pickables){ const u=m.userData.unit; if(!u||u.kind==='static') continue;
@@ -1105,62 +1167,40 @@ function qNearest(P,maxD){
     if(s<bs){ bs=s; best=u; } }
   return best;
 }
-const qRC=new THREE.Raycaster(), _qo=new THREE.Vector3(), _qd=new THREE.Vector3(), _qq=new THREE.Quaternion(), _qs=new THREE.Vector3();
 function qUpdate(dt,xrFrame){
   if(xrFrame){ const vp=xrFrame.getViewerPose(renderer.xr.getReferenceSpace());
-    if(vp){ const t=vp.transform, o=t.orientation; quest.head.set(t.position.x,t.position.y,t.position.z); _qq.set(o.x,o.y,o.z,o.w); quest.fwd.set(0,0,-1).applyQuaternion(_qq); quest.fwd.y=0;
+    if(vp){ const t=vp.transform, o=t.orientation; quest.head.set(t.position.x,t.position.y,t.position.z); _qq2.set(o.x,o.y,o.z,o.w); quest.fwd.set(0,0,-1).applyQuaternion(_qq2); quest.fwd.y=0;
       if(quest.fwd.lengthSq()<1e-4) quest.fwd.set(0,0,-1); quest.fwd.normalize();
       if(quest.needPlace){ qPlace(); qPlacePanel(); quest.needPlace=false; quest.dirty=true; } } }
   qPanel.rotation.y=Math.atan2(quest.head.x-qPanel.position.x,quest.head.z-qPanel.position.z);
   const hov=new Set(); quest.hb=[]; let tagU=null, tagAt=null, nh=0, nc=0;
   for(const c of quest.ctl){
-    let live=false;
-    if(c.hand){
-      const J=c.handObj.joints, a=J['thumb-tip'], b=J['index-finger-tip']; live=!!(c.src&&a&&b&&a.visible&&b.visible);
-      if(live){ c.handObj.updateMatrixWorld(true); _tT.setFromMatrixPosition(a.matrixWorld); _iT.setFromMatrixPosition(b.matrixWorld); c.pos.copy(_tT).add(_iT).multiplyScalar(.5); c.pd=_tT.distanceTo(_iT); }
-    } else { c.obj.updateMatrixWorld(true); live=!!c.src&&c.obj.visible; if(live) c.pos.setFromMatrixPosition(c.obj.matrixWorld); }
-    c.live=live; c.line.visible=live&&!c.hand;
-    if(!live){ c.dot.visible=false; c.hov=null; c.hovBtn=null;
-      if(c.hand){ if(c.grab) qDrop(c); c.pinch=false; if(c.sqz){ c.sqz=false; qSqBase(); } }
-      continue; }
+    const live=c.hand?qHandPose(c):qCtlPose(c); c.live=live; c.av.g.visible=live;
+    if(!live){ c.hov=null; c.hovBtn=null; c.gripped=false; c.was=false; if(c.grab) qDrop(c); if(c.sqz){ c.sqz=false; qSqBase(); } continue; }
     if(c.hand) nh++; else nc++;
-    let dist=2, target=null, btn=null, pt=null;
-    if(c.hand){
-      const was=c.pinch; if(!c.pinch&&c.pd<.024) c.pinch=true; else if(c.pinch&&c.pd>.04) c.pinch=false;
-      pt=c.pos;
-      if(c.grab){ const u=c.grab.u, par=u.group.parent; par.updateWorldMatrix(true,false);
-        u.off.copy(c.grab.off0).add(par.worldToLocal(_pz.copy(c.pos))).sub(c.grab.lp0); c.grab.moved=Math.max(c.grab.moved,c.pos.distanceTo(c.grab.w0)); target=u; }
-      else {
-        // toucher un bouton du panneau avec le bout de l'index
-        _pz.copy(_iT); const lp=qPanel.worldToLocal(_pz); let touching=false;
-        if(Math.abs(lp.x)<.32&&Math.abs(lp.y)<.225&&lp.z>-.03&&lp.z<.07){ touching=true; target='panel'; btn=qHit(_uv.set(lp.x/.64+.5,lp.y/.45+.5));
-          const now=performance.now(); if(btn&&c.pz>=.012&&lp.z<.012&&now-c.tp>450){ c.tp=now; btn.fn(); quest.dirty=true; } }
-        c.pz=touching?lp.z:1;
-        if(!touching) target=c.pinch&&was?null:qNearest(c.pos,.05);
-      }
-      if(c.pinch&&!was){ if(target&&target!=='panel'&&target.id&&!c.grab){ c.dist=0; qBeginGrab(c,target,c.pos,.03); } else if(!target){ c.sqz=true; qSqBase(); } }
-      if(!c.pinch&&was){ if(c.grab) qDrop(c); if(c.sqz){ c.sqz=false; qSqBase(); } }
-      c.dot.position.copy(c.pos); c.dot.visible=true; c.dot.scale.setScalar(c.pinch?1.8:1); c.dot.material.color.set(c.pinch?0xF9D58B:0xFFF3C4);
+    qDrawHand(c);
+    const was=c.was; let target=null, btn=null;
+    if(c.grab){
+      const u=c.grab.u, par=u.group.parent; par.updateWorldMatrix(true,false);
+      u.off.copy(c.grab.off0).add(par.worldToLocal(_pz.copy(c.pos))).sub(c.grab.lp0); c.grab.moved=Math.max(c.grab.moved,c.pos.distanceTo(c.grab.w0)); target=u;
     } else {
-      c.obj.matrixWorld.decompose(_qo,_qq,_qs); _qd.set(0,0,-1).applyQuaternion(_qq);
-      if(c.grab){
-        const gp=c.src.gamepad; if(gp&&gp.axes.length>3&&Math.abs(gp.axes[3])>.15) c.grab.dist=THREE.MathUtils.clamp(c.grab.dist-gp.axes[3]*dt*1.2,.2,4);
-        const p=_qo.clone().addScaledVector(_qd,c.grab.dist), u=c.grab.u, par=u.group.parent; par.updateWorldMatrix(true,false);
-        u.off.copy(c.grab.off0).add(par.worldToLocal(p.clone())).sub(c.grab.lp0); c.grab.moved=Math.max(c.grab.moved,p.distanceTo(c.grab.w0));
-        target=u; pt=p; dist=c.grab.dist;
-      } else {
-        qRC.set(_qo,_qd); qRC.far=6; let dp=Infinity;
-        const hp=qPanel.visible?qRC.intersectObject(qPanel,false)[0]:null; if(hp) dp=hp.distance;
-        const hu=qRC.intersectObjects(pickables,false).find(h=>h.object.userData.unit&&h.object.userData.unit.kind!=='static');
-        if(hu&&hu.distance<dp){ target=hu.object.userData.unit; dist=hu.distance; pt=hu.point; }
-        else if(hp){ target='panel'; dist=hp.distance; pt=hp.point; btn=qHit(hp.uv); }
+      // bouton du panneau : bout de l'index
+      const lp=qPanel.worldToLocal(_pz.copy(c.tip)); let touching=false;
+      if(Math.abs(lp.x)<.32&&Math.abs(lp.y)<.225&&lp.z>-.03&&lp.z<.07){ touching=true; target='panel'; btn=qHit(_uv.set(lp.x/.64+.5,lp.y/.45+.5));
+        const now=performance.now(); if(btn&&c.pz>=.012&&lp.z<.012&&now-c.tp>450){ c.tp=now; btn.fn(); quest.dirty=true; qPulse(c,.5,40); } }
+      c.pz=touching?lp.z:1;
+      if(!touching){
+        target=c.gripped&&was?null:qNearest(c.pos,c.reach);
+        if(!c.gripped){ const t=qNearest(c.tip,.012); if(t&&t!==c.touchU){ c.touchU=t; select(t); qPulse(c,.25,20); } else if(!t) c.touchU=null; }
       }
-      c.dist=dist; c.line.scale.z=pt?dist:1.2; c.dot.visible=!!pt; if(pt) c.dot.position.copy(pt);
     }
-    c.hov=target; c.hovBtn=btn; if(pt&&!c.hand) c.hit.copy(pt);
+    c.was=c.gripped;
+    if(c.gripped&&!was){ if(target&&target!=='panel'&&target.id&&!c.grab) qBeginGrab(c,target,c.pos,c.hand?.03:.04); else if(!target){ c.sqz=true; qSqBase(); } }
+    if(!c.gripped&&was){ if(c.grab) qDrop(c); if(c.sqz){ c.sqz=false; qSqBase(); } }
+    c.hov=target; c.hovBtn=btn;
     const key=target==='panel'?(btn?btn.t:'panel'):target;
     if(key!==c.hp){ c.hp=key; if(key&&key!=='panel') qPulse(c,.15,12); }
-    if(target&&target!=='panel'){ hov.add(target); if(!tagU){ tagU=target; tagAt=pt; } }
+    if(target&&target!=='panel'){ hov.add(target); if(!tagU){ tagU=target; tagAt=c.pos; } }
     if(btn) quest.hb.push(btn.t);
   }
   quest.mode=nh?'hands':(nc?'controllers':'none');
@@ -1168,7 +1208,7 @@ function qUpdate(dt,xrFrame){
   for(const u of quest.hover) if(!hov.has(u)&&u!==state.sel) setHighlight(u,false);
   for(const u of hov) if(!quest.hover.has(u)&&u!==state.sel) setHighlight(u,true);
   quest.hover=hov;
-  if(tagU){ qSetTag(tagU.label); qTag.position.copy(tagAt).add(_qs.set(0,.09,0)); qTag.lookAt(quest.head); qTag.visible=true; } else qTag.visible=false;
+  if(tagU){ qSetTag(tagU.label); qTag.position.copy(tagAt).add(_qs2.set(0,.09,0)); qTag.lookAt(quest.head); qTag.visible=true; } else qTag.visible=false;
   const sq=quest.sq;
   if(sq){ const P=sq.a.map(c=>c.pos.clone()), mid=P.reduce((s,p)=>s.add(p),new THREE.Vector3()).multiplyScalar(1/P.length);
     if(P.length>1){ const ang=Math.atan2(P[1].x-P[0].x,P[1].z-P[0].z)-sq.a0, k=THREE.MathUtils.clamp(sq.k0*P[0].distanceTo(P[1])/sq.d0,.2,3), r=k/sq.k0, cs=Math.cos(ang), sn=Math.sin(ang);
@@ -1182,7 +1222,7 @@ function qUpdate(dt,xrFrame){
 }
 function qCleanup(){
   quest.active=false; quest.session=null; quest.sq=null;
-  for(const c of quest.ctl){ c.grab=null; c.sqz=false; c.dot.visible=false; c.line.visible=false; }
+  for(const c of quest.ctl){ c.grab=null; c.sqz=false; c.gripped=false; c.was=false; c.live=false; c.av.g.visible=false; }
   for(const u of quest.hover) if(u!==state.sel) setHighlight(u,false); quest.hover=new Set();
   qPanel.visible=false; qTag.visible=false; qTagTxt='';
   state.units.forEach(u=>{ if(u.off) u.off.set(0,0,0); u.offReset=false; });
@@ -1402,7 +1442,7 @@ function frame(time,xrFrame){
 }
 resize();
 renderer.setAnimationLoop(frame);
-window.__tc={quest,qInit,qUpdate,qSelStart,qSelEnd,qDraw,qPlace,qPlacePanel,qCv,qPanel,pickables,animDump,prepareUSDZ,loadXR8,playAR,state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
+window.__tc={quest,qInit,qUpdate,qDraw,qPlace,qPlacePanel,qCv,qPanel,pickables,animDump,prepareUSDZ,loadXR8,playAR,state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
 </script>
 </body>
 </html>
