@@ -13,10 +13,13 @@ Test local : `node` + un petit serveur statique, puis ouvrir `http://localhost:<
 
 
 ## Meta Quest 3 : réalité mixte (passthrough)
-Ouvrir l'URL (https obligatoire) dans le navigateur du Quest, entrer, puis « Réalité mixte (Quest) ». Le TabliCool se pose à 1 m devant le joueur, au sol, à taille réelle. Pas de rayon laser : on touche avec la main.
-- Une main avatar translucide suit les doigts (suivi des mains, à activer dans les réglages du Quest). Avec les manettes, une main virtuelle est posée sur la manette : gâchette = l'index se replie, grip = les autres doigts.
-- Effleurer une pièce du bout de l'index : elle est sélectionnée (fiche sur le panneau). L'approcher : elle s'illumine et son nom apparaît.
-- Pincer (mains) ou serrer grip/gâchette (manettes) près d'une pièce : la saisir et la déplacer ; geste bref sur un tiroir : ouvrir/fermer.
-- Deux mains qui serrent dans le vide : taille + rotation.
-- Panneau flottant (à gauche, à portée de main) : toucher un bouton du bout de l'index.
-- Code : bloc « Meta Quest » dans `index.html` (`startQuest`, `qUpdate`...). Test sans casque : `window.__tc.quest`.
+Ouvrir l'URL (https obligatoire) dans le navigateur du Quest, entrer, puis « Réalité mixte (Quest) ». Le TabliCool se pose à 1 m devant le joueur, au sol, à taille réelle (100 %). Pas de rayon : on touche avec la main.
+- **Menu magique** : ouvrir une main, paume vers le haut (ou tourner la manette paume en haut) : le menu surgit au-dessus de la paume avec des étincelles. On le choisit du bout de l'index de l'autre main. Il disparaît quand la main se referme. Trois onglets : Vue (animation, éclater, taille, replacer, mesures), Mesures, Pièce (fiche et actions).
+- **Mains** : avatar translucide qui suit les doigts (suivi des mains à activer dans les réglages du Quest). Avec les manettes, une main virtuelle est posée sur la manette (gâchette = index, grip = autres doigts).
+- **Toucher / saisir** : seulement quand la main est DANS la pièce. Bout de l'index dans une pièce = sélection ; pincer (mains) ou serrer grip/gâchette (manettes) dans la pièce = la saisir et la déplacer ; geste bref sur un tiroir = ouvrir/fermer. Pincer dans le vide ne fait rien. La taille ne change que par le menu (Taille −, 100 %, +).
+- **Mesures** : bouton « Mesures » (onglet Vue ou Mesures) : Aucune, Pièce choisie, Principales (35 cm et plus), Toutes. Chaque pièce porte ses 3 cotes sur ses propres axes : L rouge (longueur), P bleu (profondeur), H vert (hauteur). Éclater le modèle rend « Toutes » plus lisible.
+- Code : bloc « Meta Quest » de `index.html` (6 sections : état, panneau, mesures, main avatar, interaction, session). Test sans casque : `window.__tc.quest`.
+
+### Quest : kora et rotation des pièces
+- **Musique** : une boucle de kora (`yere_yere_kora.mp3`, extraite de la bande son de l'expérience Yere Yere) joue en fond pendant la réalité mixte, avec fondu à l'entrée et à la sortie. Le bouton « Kora : Oui/Non » du panneau (onglet Vue) la coupe ou la relance.
+- **Rotation** : en tenant une pièce (dans la pièce, main pincée ou gâchette/prise), tourner la main fait tourner la pièce sur elle-même autour de son centre. Ses mesures tournent avec elle. « Tout remettre » / « Remonter » ramène l'orientation d'origine.
