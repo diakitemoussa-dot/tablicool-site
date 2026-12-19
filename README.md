@@ -23,3 +23,5 @@ Ouvrir l'URL (https obligatoire) dans le navigateur du Quest, entrer, puis « R�
 ### Quest : kora et rotation des pièces
 - **Musique** : une boucle de kora (`yere_yere_kora.mp3`, extraite de la bande son de l'expérience Yere Yere) joue en fond pendant la réalité mixte, avec fondu à l'entrée et à la sortie. Le bouton « Kora : Oui/Non » du panneau (onglet Vue) la coupe ou la relance.
 - **Rotation** : en tenant une pièce (dans la pièce, main pincée ou gâchette/prise), tourner la main fait tourner la pièce sur elle-même autour de son centre. Ses mesures tournent avec elle. « Tout remettre » / « Remonter » ramène l'orientation d'origine.
+- **Menu de la paume** : il faut ouvrir la main bien à plat, paume vers le haut, devant soi et sous le regard, et la tenir presque 1 s (un anneau se resserre pendant la charge). Une main qui bouge, mi-ouverte ou au-dessus de la tête ne le déclenche pas.
+- **Taille d'une pièce** : pincer la même pièce avec les deux mains et les écarter l'agrandit, les rapprocher la réduit (30 % à 300 %). Les boutons « Pièce − / 100 % / + » de l'onglet Pièce font la même chose. Les cotes affichées suivent la taille.

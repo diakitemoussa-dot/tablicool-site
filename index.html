@@ -988,7 +988,7 @@ const quest={active:false,session:null,floorY:0,floorLocal:false,floorSet:false,
   tab:'view',meas:'off',lastSel:null,menu:{owner:null,last:null,p:0},menuSeen:false,t0:0};
 const QAX={L:{col:0xFF8A80,css:'#FF8A80',name:'Longueur',axis:'rouge'},P:{col:0x82B1FF,css:'#82B1FF',name:'Profondeur',axis:'bleu'},H:{col:0x8DE0A0,css:'#8DE0A0',name:'Hauteur',axis:'vert'}};
 function qPulse(c,s=.35,ms=25){ try{ const a=c.src&&c.src.gamepad&&c.src.gamepad.hapticActuators&&c.src.gamepad.hapticActuators[0]; if(a&&a.pulse) a.pulse(s,ms); }catch(e){} }
-function qReset(now){ for(const u of state.units){ if(u.off||u.rot){ if(now){ if(u.off) u.off.set(0,0,0); if(u.rot) u.rot.identity(); u.offReset=false; } else u.offReset=true; } } }
+function qReset(now){ for(const u of state.units){ if(u.off||u.rot||u.scl){ if(now){ if(u.off) u.off.set(0,0,0); if(u.rot) u.rot.identity(); u.scl=1; u.offReset=false; } else u.offReset=true; } } }
 function qPlace(){
   const h=quest.head,f=quest.fwd; if(quest.floorLocal&&!quest.floorSet){ quest.floorY=h.y-1.6; quest.floorSet=true; }
   world.position.set(h.x+f.x*1.0,quest.floorY,h.z+f.z*1.0); world.rotation.set(0,Math.atan2(h.x-world.position.x,h.z-world.position.z),0);
@@ -1031,14 +1031,16 @@ function qButtons(){
     if(u.kind==='drawer'||u.kind==='lid') k.push([u.st?(u.kind==='lid'?(u.actClose||'Refermer'):'Fermer le tiroir'):(u.kind==='lid'?(u.actOpen||'Faire coulisser'):'Ouvrir le tiroir'),()=>{ u.st=u.st?0:1; }]);
     k.push([u.ft?'Remonter la pièce':'Démonter la pièce',()=>{ u.ft=u.ft?0:1; updateState(); }]);
     k.push(['Fermer la fiche',()=>select(null)]);
-    const w=(1000-12*(k.length-1))/k.length; k.forEach((r,i)=>b.push({x:24+i*(w+12),y:620,w,h:76,t:r[0],fn:r[1]})); }
+    const w=(1000-12*(k.length-1))/k.length; k.forEach((r,i)=>b.push({x:24+i*(w+12),y:620,w,h:76,t:r[0],fn:r[1]}));
+    if(quest.tab==='piece'){ const S=f=>()=>{ if(!u.piv) u.piv=u.box0.getCenter(new THREE.Vector3()); if(!u.rot) u.rot=new THREE.Quaternion(); u.scl=f?THREE.MathUtils.clamp((u.scl||1)*f,.3,3):1; };
+      [['Pièce −',S(1/1.15)],['Pièce 100 %',S(0)],['Pièce +',S(1.15)]].forEach((r,i)=>b.push({x:24+i*334,y:528,w:320,h:74,t:r[0],fn:r[1]})); } }
   return b;
 }
 function qWrapLines(g,txt,w,max){ const out=[]; let line=''; for(const wd of (txt||'').split(' ')){ const t=line?line+' '+wd:wd; if(g.measureText(t).width>w&&line){ out.push(line); line=wd; } else line=t; } if(line) out.push(line);
   if(out.length>max){ out.length=max; out[max-1]=out[max-1].replace(/\s*\S*$/,'')+'…'; } return out; }
 function qHints(){
   return quest.mode==='hands'
-    ?['Ouvre une main, paume vers le haut : le menu apparaît.','Mets ta main dans une pièce : elle s’illumine.','Pince DANS la pièce pour la saisir et la déplacer.','Un pincement bref sur un tiroir l’ouvre ou le ferme.','Choisis dans le menu avec l’autre main (bout de l’index).']
+    ?['Ouvre une main, paume vers le haut : le menu apparaît.','Mets ta main dans une pièce : elle s’illumine.','Pince DANS la pièce pour la saisir, la déplacer, la tourner (tourne le poignet).','Deux mains pincées dans la même pièce : écarte-les pour l’agrandir.','Un pincement bref sur un tiroir l’ouvre ou le ferme.','Choisis dans le menu avec l’autre main (bout de l’index).']
     :quest.mode==='controllers'
     ?['Tourne la manette paume vers le haut : le menu apparaît.','Mets ta main virtuelle dans une pièce puis serre le grip ou la gâchette.','Un serrage bref sur un tiroir l’ouvre ou le ferme.','Choisis dans le menu avec l’index de l’autre main.']
     :['Montre tes mains (suivi des mains activé dans le Quest)','ou prends une manette, puis avance vers le TabliCool.'];
@@ -1074,8 +1076,8 @@ function qDraw(){
   } else if(u){
     T((u.mat||'Pièce').toUpperCase(),28,222,'600 22px "Segoe UI",Arial,sans-serif','#C3A5C7');
     T(u.label,28,272,'300 44px "Segoe UI",Arial,sans-serif','#F8F3EA');
-    if(u.dim) T(u.dim[0]+' × '+u.dim[1]+' × '+u.dim[2]+' cm  (long. × prof. × haut.)',28,324,'300 28px "Segoe UI",Arial,sans-serif','#F9D58B');
-    g.font='300 26px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.86)'; qWrapLines(g,u.desc,970,5).forEach((l,i)=>g.fillText(l,28,376+i*36));
+    if(u.dim) T(u.dim.map(v=>Math.round(v*(u.scl||1))).join(' × ')+' cm  (long. × prof. × haut.)'+((u.scl||1)!==1?'  ·  taille '+Math.round((u.scl||1)*100)+' %':''),28,324,'300 28px "Segoe UI",Arial,sans-serif','#F9D58B');
+    g.font='300 26px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.86)'; qWrapLines(g,u.desc,970,4).forEach((l,i)=>g.fillText(l,28,376+i*36));
   } else {
     T('Aucune pièce choisie.',28,250,'300 34px "Segoe UI",Arial,sans-serif','#F8F3EA');
     qHints().forEach((l,i)=>T(l,28,320+i*46,'300 26px "Segoe UI",Arial,sans-serif','rgba(248,243,234,.84)'));
@@ -1088,37 +1090,48 @@ function qHit(uv){ const px=uv.x*QW, py=(1-uv.y)*QH; return qBtns.find(b=>px>=b.
 const qLblCache=new Map();
 function qLabelMat(ax,txt){
   const k=ax+txt; let m=qLblCache.get(k); if(m) return m;
-  const cv=document.createElement('canvas'); cv.width=256; cv.height=64; const g=cv.getContext('2d'), a=QAX[ax];
-  g.fillStyle='rgba(36,26,41,.88)'; g.beginPath(); g.roundRect(3,5,250,54,27); g.fill(); g.strokeStyle=a.css; g.lineWidth=3; g.stroke();
-  g.fillStyle=a.css; g.textBaseline='middle'; g.textAlign='center'; g.font='700 34px "Segoe UI",Arial,sans-serif'; g.fillText(ax+'  '+txt+' cm',128,34);
-  const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace; m=new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true,toneMapped:false}); qLblCache.set(k,m); return m;
+  const W=340,H=92, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d'), a=QAX[ax];
+  g.fillStyle='rgba(28,20,34,.94)'; g.beginPath(); g.roundRect(4,4,W-8,H-8,(H-8)/2); g.fill();
+  g.strokeStyle='rgba(255,255,255,.16)'; g.lineWidth=2; g.stroke();
+  g.fillStyle=a.css; g.beginPath(); g.arc(46,H/2,28,0,Math.PI*2); g.fill();                       // pastille de l'axe
+  g.fillStyle='#241A29'; g.textBaseline='middle'; g.textAlign='center'; g.font='800 34px "Segoe UI",Arial,sans-serif'; g.fillText(ax,46,H/2+1);
+  g.fillStyle='#fff'; g.textAlign='left'; g.font='700 38px "Segoe UI",Arial,sans-serif'; g.fillText(txt,90,H/2+1);
+  const vw=g.measureText(txt).width; g.fillStyle='rgba(255,255,255,.6)'; g.font='600 26px "Segoe UI",Arial,sans-serif'; g.fillText('cm',90+vw+8,H/2+4);
+  const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
+  m=new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true,toneMapped:false}); m.userData.ratio=H/W; qLblCache.set(k,m); return m;
 }
-const qMeasMat=new THREE.MeshBasicMaterial({vertexColors:true,depthTest:false,transparent:true,opacity:.95,toneMapped:false});
+const qMeasMat=new THREE.MeshBasicMaterial({vertexColors:true,depthTest:false,transparent:true,opacity:.92,toneMapped:false});
+const qBoxMat=new THREE.LineBasicMaterial({color:0xFFFFFF,transparent:true,opacity:.28,depthTest:false,toneMapped:false});
 const qMeasable=u=>!!(u.dim&&u.box0&&!/^d1?_/.test(u.id));
 const qMain=u=>Math.max(u.dim[0],u.dim[1],u.dim[2])>=35;      // pièces principales : au moins 35 cm
 function qMeasBuild(u){
-  const b=u.box0, mn=b.min, mx=b.max, sz=b.getSize(new THREE.Vector3()), big=Math.max(sz.x,sz.y,sz.z);
-  const o=Math.max(.06,big*.05), r=Math.max(.011,big*.004), lw=THREE.MathUtils.clamp(big*.55,.5,1.15), lh=lw/4, parts=[];
+  const sc=u.scl||1; u.measSc=sc; u.measT=performance.now(); const dm=u.dim.map(v=>Math.round(v*sc));
+  const b=u.box0, mn=b.min, mx=b.max, sz=b.getSize(new THREE.Vector3()), ctr=b.getCenter(new THREE.Vector3()), big=Math.max(sz.x,sz.y,sz.z);
+  const o=Math.max(.05,big*.06), e=o*1.25, r=Math.max(.0028,big*.0012), ah=r*9, ar=r*3.4, parts=[];
+  const lw=THREE.MathUtils.clamp(big*.42,.32,.62);
   const V=(x,y,z)=>new THREE.Vector3(x,y,z), Y=V(0,1,0);
-  const bar=(a,c,col)=>{ const d=c.clone().sub(a), len=d.length(); if(len<1e-4) return; const geo=new THREE.CylinderGeometry(r,r,len,5,1,false);
-    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y,d.normalize())); const mid=a.clone().add(c).multiplyScalar(.5); geo.translate(mid.x,mid.y,mid.z);
-    geo.deleteAttribute('uv'); geo.deleteAttribute('normal'); const n=geo.attributes.position.count, cl=new Float32Array(n*3), C=new THREE.Color(col);
+  const paint=(geo,col)=>{ geo.deleteAttribute('uv'); geo.deleteAttribute('normal'); const n=geo.attributes.position.count, cl=new Float32Array(n*3), C=new THREE.Color(col);
     for(let i=0;i<n;i++){ cl[i*3]=C.r; cl[i*3+1]=C.g; cl[i*3+2]=C.b; } geo.setAttribute('color',new THREE.BufferAttribute(cl,3)); parts.push(geo); };
+  const rod=(a,c,rr,col)=>{ const d=c.clone().sub(a), len=d.length(); if(len<1e-4) return; const geo=new THREE.CylinderGeometry(rr,rr,len,6,1,false);
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y,d.normalize())); const mid=a.clone().add(c).multiplyScalar(.5); geo.translate(mid.x,mid.y,mid.z); paint(geo,col); };
+  const tip=(p,dir,col)=>{ const geo=new THREE.ConeGeometry(ar,ah,10,1,false).translate(0,-ah/2,0); geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y,dir.clone().normalize())); geo.translate(p.x,p.y,p.z); paint(geo,col); };
+  // cote complète : ligne fine + flèches aux deux bouts + deux traits de rappel (plus fins) vers la pièce
+  const dimLine=(a,c,ea,ec,col)=>{ const d=c.clone().sub(a).normalize(); rod(a,c,r,col); tip(a,d.clone().negate(),col); tip(c,d,col); rod(a,ea,r*.55,col); rod(c,ec,r*.55,col); };
   const grp=new THREE.Group(); grp.name='mesures';
-  const lab=(ax,val,p)=>{ const s=new THREE.Sprite(qLabelMat(ax,String(val))); s.scale.set(lw,lh,1); s.position.copy(p); s.renderOrder=20; grp.add(s); };
-  const e=o*1.35;
-  // L : longueur (axe X), devant, au pied de la pièce
-  bar(V(mn.x,mn.y,mx.z+o),V(mx.x,mn.y,mx.z+o),QAX.L.col); bar(V(mn.x,mn.y,mx.z),V(mn.x,mn.y,mx.z+e),QAX.L.col); bar(V(mx.x,mn.y,mx.z),V(mx.x,mn.y,mx.z+e),QAX.L.col);
-  lab('L',u.dim[0],V((mn.x+mx.x)/2,mn.y-lh*.65,mx.z+o));
-  // P : profondeur (axe Z), côté droit, au pied de la pièce
-  bar(V(mx.x+o,mn.y,mn.z),V(mx.x+o,mn.y,mx.z),QAX.P.col); bar(V(mx.x,mn.y,mn.z),V(mx.x+e,mn.y,mn.z),QAX.P.col); bar(V(mx.x,mn.y,mx.z),V(mx.x+e,mn.y,mx.z),QAX.P.col);
-  lab('P',u.dim[1],V(mx.x+o+lw*.55,mn.y,(mn.z+mx.z)/2));
-  // H : hauteur (axe Y), côté gauche, devant
-  bar(V(mn.x-o,mn.y,mx.z),V(mn.x-o,mx.y,mx.z),QAX.H.col); bar(V(mn.x,mn.y,mx.z),V(mn.x-e,mn.y,mx.z),QAX.H.col); bar(V(mn.x,mx.y,mx.z),V(mn.x-e,mx.y,mx.z),QAX.H.col);
-  lab('H',u.dim[2],V(mn.x-o-lw*.55,(mn.y+mx.y)/2,mx.z));
-  const geo=mergeGeometries(parts,false); const mesh=new THREE.Mesh(geo,qMeasMat); mesh.renderOrder=19; mesh.frustumCulled=false; grp.add(mesh);
+  const lab=(ax,val,p)=>{ const mt=qLabelMat(ax,String(val)), s=new THREE.Sprite(mt); s.scale.set(lw,lw*mt.userData.ratio,1); s.position.copy(p); s.renderOrder=20; grp.add(s); };
+  const A=QAX;
+  // L : longueur (axe X) : devant, au pied de la pièce
+  { const y=mn.y, z=mx.z+o; dimLine(V(mn.x,y,z),V(mx.x,y,z),V(mn.x,y,mx.z+e*.2),V(mx.x,y,mx.z+e*.2),A.L.col); lab('L',dm[0],V(ctr.x,y,z)); }
+  // P : profondeur (axe Z) : à droite, au pied de la pièce
+  { const y=mn.y, x=mx.x+o; dimLine(V(x,y,mn.z),V(x,y,mx.z),V(mx.x+e*.2,y,mn.z),V(mx.x+e*.2,y,mx.z),A.P.col); lab('P',dm[1],V(x,y,ctr.z)); }
+  // H : hauteur (axe Y) : à gauche, devant
+  { const x=mn.x-o, z=mx.z; dimLine(V(x,mn.y,z),V(x,mx.y,z),V(mn.x-e*.2,mn.y,z),V(mn.x-e*.2,mx.y,z),A.H.col); lab('H',dm[2],V(x,ctr.y,z)); }
+  const mesh=new THREE.Mesh(mergeGeometries(parts,false),qMeasMat); mesh.renderOrder=19; mesh.frustumCulled=false; grp.add(mesh);
+  // boîte englobante discrète : montre ce qui est mesuré
+  const box=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(sz.x,sz.y,sz.z).translate(ctr.x,ctr.y,ctr.z)),qBoxMat); box.renderOrder=18; box.frustumCulled=false; grp.add(box);
   grp.visible=false; u.group.add(grp); u.meas=grp;
 }
+function qMeasRefresh(u){ const vis=u.meas.visible; u.group.remove(u.meas); u.meas.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); u.meas=null; qMeasBuild(u); u.meas.visible=vis; }
 function qMeasApply(){
   for(const u of state.units){
     const show=qMeasable(u)&&(quest.meas==='all'||(quest.meas==='main'&&qMain(u))||(quest.meas==='sel'&&u===state.sel));
@@ -1211,7 +1224,7 @@ function qInit(){
     const obj=renderer.xr.getController(i), grip=renderer.xr.getControllerGrip(i), handObj=renderer.xr.getHand(i);
     scene.add(obj); scene.add(grip); scene.add(handObj);
     const J={}; for(const nm of QJN) J[nm]=new THREE.Vector3();
-    const c={i,obj,grip,handObj,av:qMakeAvatar(),J,curl:{i:0,g:0,t:0},src:null,hand:false,live:false,gripped:false,was:false,pos:new THREE.Vector3(),tip:new THREE.Vector3(),pz:1,tp:0,pn:new THREE.Vector3(0,1,0),pc:new THREE.Vector3(),q:new THREE.Quaternion(),palmOn:false,palmT:0,touchU:null,hov:null,hovBtn:null,hp:null,grab:null};
+    const c={i,obj,grip,handObj,av:qMakeAvatar(),J,curl:{i:0,g:0,t:0},src:null,hand:false,live:false,gripped:false,was:false,pos:new THREE.Vector3(),tip:new THREE.Vector3(),pz:1,tp:0,pn:new THREE.Vector3(0,1,0),pc:new THREE.Vector3(),q:new THREE.Quaternion(),palmOn:false,palmT:0,palmK:0,palmLoss:0,spd:0,pcPrev:new THREE.Vector3(),touchU:null,hov:null,hovBtn:null,hp:null,grab:null};
     obj.addEventListener('connected',e=>{ c.src=e.data; c.hand=!!e.data.hand; });
     obj.addEventListener('disconnected',()=>{ c.src=null; c.live=false; c.gripped=false; c.was=false; c.av.g.visible=false; if(c.grab) qDrop(c); });
     quest.ctl.push(c);
@@ -1219,11 +1232,14 @@ function qInit(){
 }
 function qBeginGrab(c,u,pt,thr){
   const off=u.off||(u.off=new THREE.Vector3()); u.offReset=false; const par=u.group.parent; par.updateWorldMatrix(true,false);
-  if(!u.rot) u.rot=new THREE.Quaternion(); if(!u.piv) u.piv=u.box0.getCenter(new THREE.Vector3());
+  if(!u.scl) u.scl=1; if(!u.rot) u.rot=new THREE.Quaternion(); if(!u.piv) u.piv=u.box0.getCenter(new THREE.Vector3());
   c.grab={u,t0:performance.now(),lp0:par.worldToLocal(pt.clone()),off0:off.clone(),w0:pt.clone(),moved:0,thr,q0:c.q.clone(),rot0:u.rot.clone()};
 }
 function qDrop(c){
   const g=c.grab; if(!g) return; c.grab=null; const u=g.u; select(u);
+  const oth=quest.ctl.find(x=>x!==c&&x.live&&x.grab&&x.grab.u===u);
+  if(oth){ const par=u.group.parent; par.updateWorldMatrix(true,false); const og=oth.grab; og.off0.copy(u.off); og.lp0.copy(par.worldToLocal(oth.pos.clone())); og.q0.copy(oth.q); og.rot0.copy(u.rot); og.d0=0; og.moved=1; }   // la main restante reprend sans saut
+  else if(u.measSc!==undefined&&u.meas) qMeasRefresh(u);
   if(g.moved<g.thr&&performance.now()-g.t0<650){
     if(u.kind==='drawer'||u.kind==='lid'){ u.st=u.st?0:1; if(u.st&&u.slideHint) quest.msg=u.slideHint; }
     qPulse(c,.6,40);
@@ -1245,18 +1261,29 @@ function qInside(P,tol){
   return best;
 }
 /* ---------- 5b. Menu magique : il apparaît au-dessus de la paume quand on ouvre une main (paume vers le haut) ---------- */
+const QPALM_HOLD=.9;                                 // il faut garder la paume ouverte presque 1 s
+const Y01=new THREE.Vector3(0,1,0);
 const QMENU_S=.75;                                   // le panneau (0,64 m) est réduit à 0,48 m pour tenir au-dessus de la main
 const _pa=new THREE.Vector3(), _pb=new THREE.Vector3(), _pt=new THREE.Vector3();
-const qEaseBack=t=>{ const c1=1.70158,c3=c1+1; return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2); };
+const qEaseBack=t=>1-Math.pow(1-t,3);   // sortie douce, sans rebond
 /* étincelles : un seul nuage de points additifs */
 const QFXN=140, qFx={pos:new Float32Array(QFXN*3),col:new Float32Array(QFXN*3),vel:new Float32Array(QFXN*3),life:new Float32Array(QFXN),i:0};
 const qFxGeo=new THREE.BufferGeometry(); qFxGeo.setAttribute('position',new THREE.BufferAttribute(qFx.pos,3)); qFxGeo.setAttribute('color',new THREE.BufferAttribute(qFx.col,3));
 const qGlow=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'), r=g.createRadialGradient(32,32,0,32,32,32);
   r.addColorStop(0,'rgba(255,255,255,1)'); r.addColorStop(.35,'rgba(255,255,255,.55)'); r.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=r; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
-const qFxPts=new THREE.Points(qFxGeo,new THREE.PointsMaterial({size:.02,map:qGlow,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}));
+const qFxPts=new THREE.Points(qFxGeo,new THREE.PointsMaterial({size:.016,map:qGlow,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}));
 qFxPts.frustumCulled=false; qFxPts.renderOrder=15; qFxPts.visible=false; scene.add(qFxPts);
 const qRing=new THREE.Mesh(new THREE.RingGeometry(.045,.056,48),new THREE.MeshBasicMaterial({color:0xF9D58B,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));
 qRing.renderOrder=15; qRing.visible=false; qRing.userData.t=1; scene.add(qRing);
+/* anneau de charge : se resserre autour de la paume pendant que le geste est tenu */
+const qCharge=new THREE.Mesh(new THREE.RingGeometry(.05,.057,48),new THREE.MeshBasicMaterial({color:0xF9D58B,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));
+qCharge.renderOrder=15; qCharge.visible=false; scene.add(qCharge);
+/* faisceau de lumière entre la paume et le menu */
+const qBeam=(()=>{ const g=new THREE.CylinderGeometry(.2,.04,1,40,1,true).translate(0,.5,0);
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{uA:{value:0}},
+    vertexShader:'varying float vy; void main(){ vy=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader:'varying float vy; uniform float uA; void main(){ float a=pow(1.-vy,1.6)*smoothstep(0.,.08,vy); gl_FragColor=vec4(vec3(1.,.78,.45)*a,a*.5*uA); }'});
+  const o=new THREE.Mesh(g,m); o.renderOrder=14; o.frustumCulled=false; o.visible=false; scene.add(o); return o; })();
 function qFxSpawn(p,v,life){ const k=(qFx.i++)%QFXN; qFx.pos.set([p.x,p.y,p.z],k*3); qFx.vel.set([v.x,v.y,v.z],k*3); qFx.life[k]=life; }
 function qFxBurst(n,origin,dir,speed,spread){
   for(let i=0;i<n;i++){ _pt.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(spread*2).addScaledVector(dir,speed*(.5+Math.random())); qFxSpawn(origin,_pt,.7+Math.random()*.6); } }
@@ -1277,21 +1304,33 @@ function qPalmEval(c,dt){
   if(c.hand){ _pa.subVectors(J['middle-finger-phalanx-proximal'],J.wrist).normalize(); _pb.copy(_pa).addScaledVector(c.pn,-_pa.dot(c.pn)).normalize().negate();   // z = -avant ; y = normale de la paume ; x = y × z
     _pt.crossVectors(c.pn,_pb); _qm.makeBasis(_pt,c.pn,_pb); c.q.setFromRotationMatrix(_qm); }
   let ext=0; for(const f of ['index-finger','middle-finger','ring-finger']) ext+=J[f+'-tip'].distanceTo(J.wrist); ext/=3;
-  const ok=c.pn.y>(c.palmOn?.15:.55)&&ext>(c.palmOn?.11:.14)&&!c.gripped&&!c.grab;
-  c.palmT=ok?c.palmT+dt:0; c.palmOn=ok&&(c.palmOn||c.palmT>.2);
+  // geste volontaire : paume bien à plat vers le haut, main grande ouverte, posée devant soi sous le regard, presque immobile, tenue ~1 s
+  const sp=c.pcPrev.distanceTo(c.pc)/Math.max(dt,1e-3); c.pcPrev.copy(c.pc); c.spd+=(sp-c.spd)*Math.min(1,dt*8);
+  const hd=_pa.subVectors(c.pc,quest.head), front=hd.y<-.12&&hd.y>-.75&&Math.hypot(hd.x,hd.z)<.6&&(hd.x*quest.fwd.x+hd.z*quest.fwd.z)>.12;
+  const ok=c.pn.y>(c.palmOn?.62:.84)&&ext>(c.palmOn?.135:.165)&&front&&c.spd<(c.palmOn?.9:.25)&&!c.gripped&&!c.grab;
+  c.palmT=ok?c.palmT+dt:Math.max(0,c.palmT-dt*3);           // une brève perte du geste ne fait pas tout retomber
+  if(ok){ c.palmLoss=0; if(!c.palmOn&&c.palmT>=QPALM_HOLD) c.palmOn=true; }
+  else if(c.palmOn){ c.palmLoss+=dt; if(c.palmLoss>.45) c.palmOn=false; } else c.palmLoss=0;
+  c.palmK=c.palmOn?1:Math.min(1,c.palmT/QPALM_HOLD);          // progression de la charge (anneau)
 }
 function qMenuUpdate(dt){
   const m=quest.menu;
-  if(m.owner&&(!m.owner.live||!m.owner.palmOn)){ qFxBurst(24,qPanel.position,_pt.set(0,-1,0),.18,.1); m.owner=null; }
+  if(m.owner&&(!m.owner.live||!m.owner.palmOn)){ qFxBurst(16,qPanel.position,_pt.set(0,-1,0),.12,.05); m.owner=null; }
   if(!m.owner){ const c=quest.ctl.find(x=>x.live&&x.palmOn);
     if(c){ m.owner=c; m.last=c; quest.menuSeen=true; qPanel.position.copy(c.pc); qPulse(c,.5,70); quest.dirty=true;
       qRing.position.copy(c.pc); qRing.quaternion.setFromUnitVectors(_qz,c.pn); qRing.userData.t=0; qRing.visible=true;
-      qFxBurst(46,c.pc,c.pn,.55,.22); } }
-  m.p=THREE.MathUtils.clamp(m.p+dt*(m.owner?1/.5:-1/.22),0,1);
-  qPanel.visible=m.p>.01;
+      qFxBurst(30,c.pc,c.pn,.38,.1); } }
+  // anneau de charge pendant que la main est tenue ouverte
+  { let cc=null; if(!m.owner) for(const x of quest.ctl) if(x.live&&x.palmK>.05&&(!cc||x.palmK>cc.palmK)) cc=x;
+    if(cc&&!m.owner){ qCharge.visible=true; qCharge.position.copy(cc.pc).addScaledVector(cc.pn,.015); qCharge.quaternion.setFromUnitVectors(_qz,cc.pn);
+      qCharge.scale.setScalar(2.1-1.1*cc.palmK); qCharge.material.opacity=.15+.65*cc.palmK; } else qCharge.visible=false; }
+  m.p=THREE.MathUtils.clamp(m.p+dt*(m.owner?1/.7:-1/.25),0,1);
+  qPanel.visible=m.p>.01; if(!qPanel.visible||!m.owner) qBeam.visible=false;
   if(qPanel.visible){ const c=m.owner||m.last;
     if(m.owner){ _pt.copy(c.pc).addScaledVector(c.pn,.22); qPanel.position.lerp(_pt,1-Math.exp(-dt*12));
-      if(Math.random()<dt*28){ _pa.set(Math.random()-.5,0,Math.random()-.5).multiplyScalar(.09).add(c.pc); _pb.copy(c.pn).multiplyScalar(.14+Math.random()*.1); qFxSpawn(_pa,_pb,.9); } }
+      if(Math.random()<dt*16){ const an=Math.random()*6.283, rr=.03+Math.random()*.05; _pa.set(Math.cos(an)*rr,0,Math.sin(an)*rr).applyQuaternion(c.q).add(c.pc); _pb.copy(c.pn).multiplyScalar(.1+Math.random()*.1); qFxSpawn(_pa,_pb,1); }
+      // faisceau : de la paume jusqu'au bas du menu
+      const len=Math.max(.05,qPanel.position.distanceTo(c.pc)-.1); qBeam.visible=true; qBeam.position.copy(c.pc); qBeam.quaternion.setFromUnitVectors(Y01,c.pn); qBeam.scale.set(1,len,1); qBeam.material.uniforms.uA.value=m.p; }
     qPanel.scale.setScalar(QMENU_S*Math.max(.001,qEaseBack(m.p))); qPanel.material.opacity=Math.min(1,m.p*2.2); qPanel.lookAt(quest.head); }
   // petite aide tant que le menu n'a jamais été ouvert
   const showHint=!quest.menuSeen&&performance.now()-quest.t0>2500&&(quest.mode!=='none');
@@ -1324,10 +1363,16 @@ function qUpdate(dt,xrFrame){
     const was=c.was; let target=null, btn=null;
     if(c.grab){
       const u=c.grab.u, par=u.group.parent; par.updateWorldMatrix(true,false);
+      const oth=quest.ctl.find(x=>x!==c&&x.live&&x.grab&&x.grab.u===u);
+      if(oth&&oth.i<c.i){ c.grab.moved=1; target=u; }          // 2e main sur la même pièce : elle ne fait que mesurer l'écartement
+      else {
+      if(oth){ const d=c.pos.distanceTo(oth.pos); if(!c.grab.d0){ c.grab.d0=Math.max(.04,d); c.grab.s0=u.scl||1; c.grab.moved=1; }   // deux mains : écarter = agrandir, rapprocher = réduire
+        const tg=THREE.MathUtils.clamp(c.grab.s0*d/c.grab.d0,.3,3); u.scl=(u.scl||1)+(tg-(u.scl||1))*Math.min(1,dt*14); }
+      else c.grab.d0=0;
       u.off.copy(c.grab.off0).add(par.worldToLocal(_pz.copy(c.pos))).sub(c.grab.lp0); c.grab.moved=Math.max(c.grab.moved,c.pos.distanceTo(c.grab.w0)); target=u;
       // rotation : la pièce suit la rotation de la main (autour de son centre), lissée
       par.matrixWorld.decompose(_pp,_pq,_ps); _dq.copy(c.q).multiply(_di.copy(c.grab.q0).invert()); _lq.copy(_pq).invert().multiply(_dq).multiply(_pq).multiply(c.grab.rot0);
-      u.rot.slerp(_lq,Math.min(1,dt*18));
+      u.rot.slerp(_lq,Math.min(1,dt*18)); }
     } else {
       // boutons du menu : bout de l'index de l'autre main
       let touching=false;
@@ -1379,8 +1424,8 @@ function qCleanup(){
   for(const c of quest.ctl){ c.grab=null; c.gripped=false; c.was=false; c.live=false; c.palmOn=false; c.palmT=0; c.av.g.visible=false; }
   for(const u of quest.hover) if(u!==state.sel) setHighlight(u,false); quest.hover=new Set();
   qMeasClear(); quest.tab='view'; qAudioStop();
-  qPanel.visible=false; qTag.reset(); qHintTag.reset(); qFxPts.visible=false; qRing.visible=false; qFx.life.fill(0); quest.menu.owner=null; quest.menu.last=null; quest.menu.p=0;
-  state.units.forEach(u=>{ if(u.off) u.off.set(0,0,0); if(u.rot) u.rot.identity(); u.group.quaternion.identity(); u.offReset=false; });
+  qPanel.visible=false; qTag.reset(); qHintTag.reset(); qFxPts.visible=false; qRing.visible=false; qCharge.visible=false; qBeam.visible=false; qFx.life.fill(0); quest.menu.owner=null; quest.menu.last=null; quest.menu.p=0;
+  state.units.forEach(u=>{ if(u.off) u.off.set(0,0,0); if(u.rot) u.rot.identity(); u.scl=1; u.group.quaternion.identity(); u.group.scale.setScalar(1); u.offReset=false; });
   arAnim=null; renderer.xr.enabled=false; world.visible=true; halo.visible=true; world.scale.setScalar(1); world.position.set(0,0,0); world.rotation.set(0,0,0);
   scene.environmentIntensity=.55; document.body.classList.remove('inxr'); $('#stage').style.visibility='visible'; resize();
 }
@@ -1584,15 +1629,19 @@ function frame(time,xrFrame){
     if(u.offReset){ let done=true;
       if(u.off){ u.off.multiplyScalar(Math.max(0,1-dt*6)); if(u.off.lengthSq()<1e-6) u.off.set(0,0,0); else done=false; }
       if(u.rot){ u.rot.slerp(QID,Math.min(1,dt*6)); if(u.rot.angleTo(QID)<.01) u.rot.identity(); else done=false; }
+      if(u.scl&&u.scl!==1){ u.scl+=(1-u.scl)*Math.min(1,dt*6); if(Math.abs(u.scl-1)<.01) u.scl=1; else done=false; }
       if(done) u.offReset=false; }
-    if(arAnim){ u.group.position.copy(poseAt(u,arAnim.t,tmpP)); u.group.quaternion.identity(); continue; }
+    if(arAnim){ u.group.position.copy(poseAt(u,arAnim.t,tmpP)); u.group.quaternion.identity(); u.group.scale.setScalar(1); continue; }
     u.f+=(u.ft-u.f)*Math.min(1,dt*4.5); u.s+=(u.st-u.s)*Math.min(1,dt*5.5);
     const local=Math.min(1,Math.max(0,(state.G-u.delay)/(1-maxDelay)));
     const e=Math.max(smooth(local),smooth(Math.min(1,u.f))), sv=u.slideVec||[0,0,0];
     u.group.position.set(u.vec[0]*e+sv[0]*u.s,u.vec[1]*e+sv[1]*u.s,u.vec[2]*e+sv[2]*u.s);
     if(u.off) u.group.position.add(u.off);
     // rotation propre à la pièce, autour de son centre
-    if(u.rot&&(u.rot.x||u.rot.y||u.rot.z)&&u.piv){ u.group.quaternion.copy(u.rot); u.group.position.add(tmpP.copy(u.piv).sub(tmpR.copy(u.piv).applyQuaternion(u.rot))); } else u.group.quaternion.identity();
+    const sc=u.scl||1, hr=u.rot&&(u.rot.x||u.rot.y||u.rot.z);
+    if((hr||sc!==1)&&u.piv){ const q=hr?u.rot:QID; u.group.quaternion.copy(q); u.group.scale.setScalar(sc); u.group.position.add(tmpP.copy(u.piv).sub(tmpR.copy(u.piv).multiplyScalar(sc).applyQuaternion(q))); }
+    else { u.group.quaternion.identity(); u.group.scale.setScalar(1); }
+    if(u.meas&&Math.abs(sc-(u.measSc||1))>.02&&performance.now()-(u.measT||0)>250) qMeasRefresh(u);   // les cotes suivent la taille réelle
   }
   for(const m of pickables){ const s=m.userData.sway; if(s===undefined) continue; const r=m.userData.baseRot;
     m.rotation.x=r.x+Math.sin(t*1.1+s)*0.022; m.rotation.z=r.z+Math.cos(t*0.9+s*1.3)*0.022; }
@@ -1605,7 +1654,7 @@ function frame(time,xrFrame){
 }
 resize();
 renderer.setAnimationLoop(frame);
-window.__tc={quest,qInit,qUpdate,qDraw,qPlace,qMeasSet,qCv,qPanel,pickables,animDump,prepareUSDZ,loadXR8,playAR,state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
+window.__tc={quest,qInit,qUpdate,qPalmEval,qMenuUpdate,qDraw,qPlace,qMeasSet,qCv,qPanel,pickables,animDump,prepareUSDZ,loadXR8,playAR,state,UNITS,camera,controls,dimInfo,THREE,root,world,stepTo,startTour,switchDesign,get D(){return D;}};
 </script>
 </body>
 </html>
