@@ -1026,19 +1026,25 @@ function qDraw(){
     if(u.dim){ g.font='300 28px "Segoe UI",Arial,sans-serif'; g.fillStyle='#F9D58B'; g.fillText(u.dim[0]+' × '+u.dim[1]+' × '+u.dim[2]+' cm  (long. × prof. × haut.)',28,440); }
     g.font='300 26px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.86)'; qWrapLines(g,u.desc,970,4).forEach((l,i)=>g.fillText(l,28,486+i*34));
   } else { g.font='300 27px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.82)';
-    ['Vise une pièce avec le rayon : son nom apparaît.','Gâchette (ou pincement) : toucher un tiroir, ou attraper et déplacer.','Joystick avant/arrière : éloigner ou rapprocher la pièce tenue.','Grip : déplacer le TabliCool · deux grips : taille et rotation.']
+    (quest.mode==='hands'
+      ?['Approche ta main d’une pièce : son nom apparaît.','Pince (pouce + index) pour l’attraper et la déplacer.','Un pincement rapide sur un tiroir l’ouvre ou le ferme.','Deux mains qui pincent dans le vide : taille et rotation.','Touche un bouton du bout de l’index pour l’activer.']
+      :quest.mode==='controllers'
+      ?['Vise une pièce avec le rayon : son nom apparaît.','Gâchette : toucher un tiroir, ou attraper et déplacer.','Joystick avant/arrière : éloigner ou rapprocher la pièce tenue.','Grip : déplacer le TabliCool · deux grips : taille et rotation.']
+      :['Montre tes mains (suivi des mains activé dans le Quest)','ou prends une manette.','Avance vers le TabliCool pour le toucher.'])
       .forEach((l,i)=>g.fillText(l,28,356+i*52)); }
+  { const m=quest.mode; g.textAlign='left'; g.fillStyle=m==='none'?'#E3A857':'#7BD88F'; g.beginPath(); g.arc(300,50,9,0,7); g.fill();
+    g.font='600 24px "Segoe UI",Arial,sans-serif'; g.fillStyle='rgba(248,243,234,.9)'; g.fillText(m==='hands'?'Mains détectées':(m==='controllers'?'Manettes':'Aucune main détectée'),320,52); }
   qTex.needsUpdate=true;
 }
 function qHit(uv){ const px=uv.x*QW, py=(1-uv.y)*QH; return qBtns.find(b=>px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h)||null; }
 function qPulse(c,s=.35,ms=25){ try{ const a=c.src&&c.src.gamepad&&c.src.gamepad.hapticActuators&&c.src.gamepad.hapticActuators[0]; if(a&&a.pulse) a.pulse(s,ms); }catch(e){} }
 function qPlace(){
   const h=quest.head,f=quest.fwd; if(quest.floorLocal&&!quest.floorSet){ quest.floorY=h.y-1.6; quest.floorSet=true; }
-  world.position.set(h.x+f.x*1.6,quest.floorY,h.z+f.z*1.6); world.rotation.set(0,Math.atan2(h.x-world.position.x,h.z-world.position.z),0);
+  world.position.set(h.x+f.x*1.2,quest.floorY,h.z+f.z*1.2); world.rotation.set(0,Math.atan2(h.x-world.position.x,h.z-world.position.z),0);
   world.scale.setScalar(REAL*arK); world.visible=true; quest.msg='Le TabliCool est devant toi, à taille réelle. Attrape une pièce !';
 }
 function qPlacePanel(){
-  const h=quest.head,f=quest.fwd; qPanel.position.set(h.x+f.x*.85+f.z*.5,h.y-.22,h.z+f.z*.85-f.x*.5);
+  const h=quest.head,f=quest.fwd; qPanel.position.set(h.x+f.x*.55+f.z*.4,h.y-.3,h.z+f.z*.55-f.x*.4);
   qPanel.rotation.set(0,Math.atan2(h.x-qPanel.position.x,h.z-qPanel.position.z),0);
 }
 function qInit(){
@@ -1049,35 +1055,55 @@ function qInit(){
     line.renderOrder=10; line.visible=false; obj.add(line);
     const dot=new THREE.Mesh(new THREE.SphereGeometry(.008,14,10),new THREE.MeshBasicMaterial({color:0xFFF3C4,depthTest:false})); dot.renderOrder=11; dot.visible=false; scene.add(dot);
     const body=new THREE.Mesh(new THREE.CylinderGeometry(.017,.022,.11,16).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x55415D,roughness:.5})); body.position.z=.03; body.visible=false; grip.add(body);
-    const c={i,obj,grip,line,dot,body,src:null,hand:false,hov:null,hovBtn:null,hp:null,hit:new THREE.Vector3(),dist:1,grab:null,sqz:false};
+    // main suivie : petites sphères sur chaque articulation (le passthrough montre déjà la vraie main)
+    const handObj=renderer.xr.getHand(i); scene.add(handObj);
+    const jm=new THREE.MeshBasicMaterial({color:0xC3A5C7,transparent:true,opacity:.6}), jg=new THREE.SphereGeometry(1,10,8);
+    handObj.addEventListener('connected',()=>{ if(handObj.userData.vis) return; handObj.userData.vis=true;
+      for(const [n,j] of Object.entries(handObj.joints)){ const s=new THREE.Mesh(jg,jm); s.scale.setScalar(/tip$/.test(n)?.0105:.0075); j.add(s); } });
+    const c={i,obj,grip,line,dot,body,handObj,src:null,hand:false,live:false,pos:new THREE.Vector3(),pd:1,pinch:false,pz:1,tp:0,hov:null,hovBtn:null,hp:null,hit:new THREE.Vector3(),dist:1,grab:null,sqz:false};
     obj.addEventListener('connected',e=>{ c.src=e.data; c.hand=!!e.data.hand; body.visible=!c.hand; });
-    obj.addEventListener('disconnected',()=>{ c.src=null; line.visible=false; dot.visible=false; c.grab=null; c.sqz=false; qSqBase(); });
+    obj.addEventListener('disconnected',()=>{ c.src=null; c.live=false; c.pinch=false; line.visible=false; dot.visible=false; c.grab=null; c.sqz=false; qSqBase(); });
     obj.addEventListener('selectstart',()=>qSelStart(c)); obj.addEventListener('selectend',()=>qSelEnd(c));
     obj.addEventListener('squeezestart',()=>{ c.sqz=true; qSqBase(); }); obj.addEventListener('squeezeend',()=>{ c.sqz=false; qSqBase(); });
     scene.add(obj); scene.add(grip); quest.ctl.push(c);
   }
 }
+function qBeginGrab(c,u,pt,thr){
+  const off=u.off||(u.off=new THREE.Vector3()); u.offReset=false; const par=u.group.parent; par.updateWorldMatrix(true,false);
+  c.grab={u,t0:performance.now(),lp0:par.worldToLocal(pt.clone()),off0:off.clone(),dist:c.dist,w0:pt.clone(),moved:0,thr};
+}
 function qSelStart(c){
-  if(!quest.active) return;
+  if(!quest.active||c.hand) return;
   if(c.hov==='panel'){ if(c.hovBtn){ qPulse(c,.5,40); c.hovBtn.fn(); quest.dirty=true; } return; }
-  if(c.hov&&c.hov.id){ const u=c.hov, off=u.off||(u.off=new THREE.Vector3()); u.offReset=false;
-    const par=u.group.parent; par.updateWorldMatrix(true,false);
-    c.grab={u,t0:performance.now(),lp0:par.worldToLocal(c.hit.clone()),off0:off.clone(),dist:c.dist,w0:c.hit.clone(),moved:0}; qPulse(c,.3,25); }
+  if(c.hov&&c.hov.id){ qBeginGrab(c,c.hov,c.hit,.08); qPulse(c,.3,25); }
   else if(!c.hov){ select(null); }
 }
-function qSelEnd(c){
-  const g=c.grab; if(!g) return; c.grab=null; const u=g.u;
-  select(u);
-  if(g.moved<.08&&performance.now()-g.t0<650){
+function qDrop(c){
+  const g=c.grab; if(!g) return; c.grab=null; const u=g.u; select(u);
+  if(g.moved<g.thr&&performance.now()-g.t0<650){
     if(u.kind==='drawer'||u.kind==='lid'){ u.st=u.st?0:1; if(u.st&&u.slideHint) quest.msg=u.slideHint; }
     qPulse(c,.6,40);
   }
   quest.dirty=true;
 }
+function qSelEnd(c){ if(c.hand) return; qDrop(c); }
 function qSqBase(){
-  const a=quest.ctl.filter(c=>c.sqz&&c.src&&c.obj.visible); quest.sq=null; if(!a.length) return;
-  const P=a.map(c=>new THREE.Vector3().setFromMatrixPosition(c.obj.matrixWorld)), mid=P.reduce((s,p)=>s.add(p),new THREE.Vector3()).multiplyScalar(1/P.length);
+  const a=quest.ctl.filter(c=>c.sqz&&c.live); quest.sq=null; if(!a.length) return;
+  const P=a.map(c=>c.pos.clone()), mid=P.reduce((s,p)=>s.add(p),new THREE.Vector3()).multiplyScalar(1/P.length);
   quest.sq={a,mid0:mid,pos0:world.position.clone(),rot0:world.rotation.y,k0:arK,d0:P.length>1?Math.max(.05,P[0].distanceTo(P[1])):1,a0:P.length>1?Math.atan2(P[1].x-P[0].x,P[1].z-P[0].z):0};
+}
+/* pièce la plus proche d'un point (main) : distance à la boîte englobante de chaque maillage, les petites pièces gagnent à égalité */
+const _tT=new THREE.Vector3(), _iT=new THREE.Vector3(), _inv=new THREE.Matrix4(), _lp=new THREE.Vector3(), _lsz=new THREE.Vector3(), _pz=new THREE.Vector3(), _uv=new THREE.Vector2();
+function qNearest(P,maxD){
+  let best=null,bs=1e9;
+  for(const m of pickables){ const u=m.userData.unit; if(!u||u.kind==='static') continue;
+    const g=m.geometry; if(!g.boundingBox) g.computeBoundingBox();
+    const e=m.matrixWorld.elements, sc=Math.hypot(e[0],e[1],e[2])||1;
+    _inv.copy(m.matrixWorld).invert(); _lp.copy(P).applyMatrix4(_inv);
+    const d=g.boundingBox.distanceToPoint(_lp)*sc; if(d>maxD) continue;
+    g.boundingBox.getSize(_lsz); const s=d+.02*Math.cbrt(_lsz.x*_lsz.y*_lsz.z)*sc;
+    if(s<bs){ bs=s; best=u; } }
+  return best;
 }
 const qRC=new THREE.Raycaster(), _qo=new THREE.Vector3(), _qd=new THREE.Vector3(), _qq=new THREE.Quaternion(), _qs=new THREE.Vector3();
 function qUpdate(dt,xrFrame){
@@ -1086,45 +1112,72 @@ function qUpdate(dt,xrFrame){
       if(quest.fwd.lengthSq()<1e-4) quest.fwd.set(0,0,-1); quest.fwd.normalize();
       if(quest.needPlace){ qPlace(); qPlacePanel(); quest.needPlace=false; quest.dirty=true; } } }
   qPanel.rotation.y=Math.atan2(quest.head.x-qPanel.position.x,quest.head.z-qPanel.position.z);
-  const hov=new Set(); quest.hb=[]; let tagU=null, tagAt=null;
+  const hov=new Set(); quest.hb=[]; let tagU=null, tagAt=null, nh=0, nc=0;
   for(const c of quest.ctl){
-    c.obj.updateMatrixWorld(true);
-    const live=!!c.src&&c.obj.visible; c.line.visible=live;
-    if(!live){ c.dot.visible=false; c.hov=null; c.hovBtn=null; continue; }
-    c.obj.matrixWorld.decompose(_qo,_qq,_qs); _qd.set(0,0,-1).applyQuaternion(_qq);
+    let live=false;
+    if(c.hand){
+      const J=c.handObj.joints, a=J['thumb-tip'], b=J['index-finger-tip']; live=!!(c.src&&a&&b&&a.visible&&b.visible);
+      if(live){ c.handObj.updateMatrixWorld(true); _tT.setFromMatrixPosition(a.matrixWorld); _iT.setFromMatrixPosition(b.matrixWorld); c.pos.copy(_tT).add(_iT).multiplyScalar(.5); c.pd=_tT.distanceTo(_iT); }
+    } else { c.obj.updateMatrixWorld(true); live=!!c.src&&c.obj.visible; if(live) c.pos.setFromMatrixPosition(c.obj.matrixWorld); }
+    c.live=live; c.line.visible=live&&!c.hand;
+    if(!live){ c.dot.visible=false; c.hov=null; c.hovBtn=null;
+      if(c.hand){ if(c.grab) qDrop(c); c.pinch=false; if(c.sqz){ c.sqz=false; qSqBase(); } }
+      continue; }
+    if(c.hand) nh++; else nc++;
     let dist=2, target=null, btn=null, pt=null;
-    if(c.grab){
-      const gp=c.src.gamepad; if(gp&&gp.axes.length>3&&Math.abs(gp.axes[3])>.15) c.grab.dist=THREE.MathUtils.clamp(c.grab.dist-gp.axes[3]*dt*1.2,.2,4);
-      const p=_qo.clone().addScaledVector(_qd,c.grab.dist), u=c.grab.u, par=u.group.parent; par.updateWorldMatrix(true,false);
-      u.off.copy(c.grab.off0).add(par.worldToLocal(p.clone())).sub(c.grab.lp0); c.grab.moved=Math.max(c.grab.moved,p.distanceTo(c.grab.w0));
-      target=u; pt=p; dist=c.grab.dist;
+    if(c.hand){
+      const was=c.pinch; if(!c.pinch&&c.pd<.024) c.pinch=true; else if(c.pinch&&c.pd>.04) c.pinch=false;
+      pt=c.pos;
+      if(c.grab){ const u=c.grab.u, par=u.group.parent; par.updateWorldMatrix(true,false);
+        u.off.copy(c.grab.off0).add(par.worldToLocal(_pz.copy(c.pos))).sub(c.grab.lp0); c.grab.moved=Math.max(c.grab.moved,c.pos.distanceTo(c.grab.w0)); target=u; }
+      else {
+        // toucher un bouton du panneau avec le bout de l'index
+        _pz.copy(_iT); const lp=qPanel.worldToLocal(_pz); let touching=false;
+        if(Math.abs(lp.x)<.32&&Math.abs(lp.y)<.225&&lp.z>-.03&&lp.z<.07){ touching=true; target='panel'; btn=qHit(_uv.set(lp.x/.64+.5,lp.y/.45+.5));
+          const now=performance.now(); if(btn&&c.pz>=.012&&lp.z<.012&&now-c.tp>450){ c.tp=now; btn.fn(); quest.dirty=true; } }
+        c.pz=touching?lp.z:1;
+        if(!touching) target=c.pinch&&was?null:qNearest(c.pos,.05);
+      }
+      if(c.pinch&&!was){ if(target&&target!=='panel'&&target.id&&!c.grab){ c.dist=0; qBeginGrab(c,target,c.pos,.03); } else if(!target){ c.sqz=true; qSqBase(); } }
+      if(!c.pinch&&was){ if(c.grab) qDrop(c); if(c.sqz){ c.sqz=false; qSqBase(); } }
+      c.dot.position.copy(c.pos); c.dot.visible=true; c.dot.scale.setScalar(c.pinch?1.8:1); c.dot.material.color.set(c.pinch?0xF9D58B:0xFFF3C4);
     } else {
-      qRC.set(_qo,_qd); qRC.far=6; let dp=Infinity, hpnt=null;
-      const hp=qPanel.visible?qRC.intersectObject(qPanel,false)[0]:null; if(hp) dp=hp.distance;
-      const hu=qRC.intersectObjects(pickables,false).find(h=>h.object.userData.unit&&h.object.userData.unit.kind!=='static');
-      if(hu&&hu.distance<dp){ target=hu.object.userData.unit; dist=hu.distance; pt=hu.point; }
-      else if(hp){ target='panel'; dist=hp.distance; pt=hp.point; btn=qHit(hp.uv); }
+      c.obj.matrixWorld.decompose(_qo,_qq,_qs); _qd.set(0,0,-1).applyQuaternion(_qq);
+      if(c.grab){
+        const gp=c.src.gamepad; if(gp&&gp.axes.length>3&&Math.abs(gp.axes[3])>.15) c.grab.dist=THREE.MathUtils.clamp(c.grab.dist-gp.axes[3]*dt*1.2,.2,4);
+        const p=_qo.clone().addScaledVector(_qd,c.grab.dist), u=c.grab.u, par=u.group.parent; par.updateWorldMatrix(true,false);
+        u.off.copy(c.grab.off0).add(par.worldToLocal(p.clone())).sub(c.grab.lp0); c.grab.moved=Math.max(c.grab.moved,p.distanceTo(c.grab.w0));
+        target=u; pt=p; dist=c.grab.dist;
+      } else {
+        qRC.set(_qo,_qd); qRC.far=6; let dp=Infinity;
+        const hp=qPanel.visible?qRC.intersectObject(qPanel,false)[0]:null; if(hp) dp=hp.distance;
+        const hu=qRC.intersectObjects(pickables,false).find(h=>h.object.userData.unit&&h.object.userData.unit.kind!=='static');
+        if(hu&&hu.distance<dp){ target=hu.object.userData.unit; dist=hu.distance; pt=hu.point; }
+        else if(hp){ target='panel'; dist=hp.distance; pt=hp.point; btn=qHit(hp.uv); }
+      }
+      c.dist=dist; c.line.scale.z=pt?dist:1.2; c.dot.visible=!!pt; if(pt) c.dot.position.copy(pt);
     }
-    c.hov=target; c.hovBtn=btn; c.dist=dist; if(pt) c.hit.copy(pt);
-    c.line.scale.z=pt?dist:1.2; c.dot.visible=!!pt; if(pt) c.dot.position.copy(pt);
+    c.hov=target; c.hovBtn=btn; if(pt&&!c.hand) c.hit.copy(pt);
     const key=target==='panel'?(btn?btn.t:'panel'):target;
     if(key!==c.hp){ c.hp=key; if(key&&key!=='panel') qPulse(c,.15,12); }
     if(target&&target!=='panel'){ hov.add(target); if(!tagU){ tagU=target; tagAt=pt; } }
     if(btn) quest.hb.push(btn.t);
   }
+  quest.mode=nh?'hands':(nc?'controllers':'none');
+  if(nh&&!quest.handsSeen){ quest.handsSeen=true; quest.msg='Mains détectées : pince une pièce du bout des doigts pour la déplacer.'; }
   for(const u of quest.hover) if(!hov.has(u)&&u!==state.sel) setHighlight(u,false);
   for(const u of hov) if(!quest.hover.has(u)&&u!==state.sel) setHighlight(u,true);
   quest.hover=hov;
   if(tagU){ qSetTag(tagU.label); qTag.position.copy(tagAt).add(_qs.set(0,.09,0)); qTag.lookAt(quest.head); qTag.visible=true; } else qTag.visible=false;
   const sq=quest.sq;
-  if(sq){ const P=sq.a.map(c=>new THREE.Vector3().setFromMatrixPosition(c.obj.matrixWorld)), mid=P.reduce((s,p)=>s.add(p),new THREE.Vector3()).multiplyScalar(1/P.length);
+  if(sq){ const P=sq.a.map(c=>c.pos.clone()), mid=P.reduce((s,p)=>s.add(p),new THREE.Vector3()).multiplyScalar(1/P.length);
     if(P.length>1){ const ang=Math.atan2(P[1].x-P[0].x,P[1].z-P[0].z)-sq.a0, k=THREE.MathUtils.clamp(sq.k0*P[0].distanceTo(P[1])/sq.d0,.2,3), r=k/sq.k0, cs=Math.cos(ang), sn=Math.sin(ang);
       const ox=sq.pos0.x-sq.mid0.x, oz=sq.pos0.z-sq.mid0.z;
       world.position.set(mid.x+r*(ox*cs+oz*sn),quest.floorY,mid.z+r*(-ox*sn+oz*cs)); world.rotation.y=sq.rot0+ang;
       if(Math.abs(k-arK)>1e-4){ arK=k; world.scale.setScalar(REAL*arK); const m='Taille : '+Math.round(arK*100)+' % (table de '+(1.81*arK).toFixed(2).replace('.',',')+' m)'; if(m!==quest.msg) quest.msg=m; } }
     else world.position.set(sq.pos0.x+mid.x-sq.mid0.x,quest.floorY,sq.pos0.z+mid.z-sq.mid0.z);
   }
-  const sig=[state.sel&&state.sel.id,state.sel&&state.sel.st,state.sel&&state.sel.ft,state.Gt>.5,quest.msg,quest.hb.join('|')].join('~');
+  const sig=[state.sel&&state.sel.id,state.sel&&state.sel.st,state.sel&&state.sel.ft,state.Gt>.5,quest.msg,quest.hb.join('|'),quest.mode].join('~');
   if(sig!==quest.sig||quest.dirty){ quest.sig=sig; quest.dirty=false; qDraw(); }
 }
 function qCleanup(){
@@ -1140,7 +1193,7 @@ async function startQuest(){
   qInit(); let session,floor=true;
   try{ session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking']}); }
   catch(e){ console.warn('local-floor refusé, repli sur local',e); floor=false; session=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['hand-tracking']}); }
-  Object.assign(quest,{session,active:true,floorLocal:!floor,floorSet:false,floorY:0,needPlace:true,msg:'Regarde devant toi : le TabliCool arrive…',sq:null,dirty:true});
+  Object.assign(quest,{session,active:true,floorLocal:!floor,floorSet:false,floorY:0,needPlace:true,msg:'Regarde devant toi : le TabliCool arrive…',sq:null,dirty:true,mode:'none',handsSeen:false});
   session.addEventListener('end',qCleanup);
   try{
     renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType(floor?'local-floor':'local'); await renderer.xr.setSession(session);
